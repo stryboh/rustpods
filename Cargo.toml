@@ -1,0 +1,33 @@
+[package]
+name = "rustpods"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "AirPods daemon for Linux: a Rust port of EarPort's earport-daemon (D-Bus compatible)"
+
+[lib]
+name = "rustpods"
+path = "src/lib.rs"
+
+[[bin]]
+name = "rustpods"
+path = "src/main.rs"
+
+[features]
+default = ["hd-mic"]
+hd-mic = ["dep:pipewire", "dep:ffmpeg-sys-next"]
+
+[dependencies]
+glib = "0.22"
+gio = "0.22"
+libc = "0.2"
+log = "0.4"
+env_logger = { version = "0.11", default-features = false, features = ["auto-color"] }
+pipewire = { version = "0.10", optional = true }
+ffmpeg-sys-next = { version = "9", optional = true, default-features = false, features = ["avcodec"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+lto = true
