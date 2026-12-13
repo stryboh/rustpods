@@ -31,16 +31,7 @@ use log::{info, warn};
 use pipewire as pw;
 use pw::spa;
 
-// Same bytes as aap_protocol's AAP_PKT_MIC_START / AAP_PKT_MIC_STOP (opcode
-// 0x58, AAP_OPCODE_MIC_STREAM). Kept here so this module builds on its own;
-// wave 2 may point these at crate::aap_protocol.
-pub const AAP_PKT_MIC_START: [u8; 19] = [
-    0x04, 0x00, 0x04, 0x00, 0x58, 0x00, 0x00, 0x00, 0x09, 0x00, 0x00, 0x01, 0x82, 0x00, 0x00, 0x00,
-    0x04, 0x96, 0x00,
-];
-pub const AAP_PKT_MIC_STOP: [u8; 12] = [
-    0x04, 0x00, 0x04, 0x00, 0x58, 0x00, 0x00, 0x00, 0x02, 0x00, 0x03, 0x01,
-];
+pub use crate::aap_protocol::{AAP_PKT_MIC_START, AAP_PKT_MIC_STOP};
 
 const RATE: u32 = 64000;
 /// AudioSpecificConfig: AAC-ELD (object type 39), 48 kHz index, mono, 480
