@@ -77,7 +77,7 @@ pub(crate) fn variant_lookup(dict: &Variant, key: &str) -> Option<Variant> {
     for entry in dict.iter() {
         if entry.n_children() == 2 && entry.child_value(0).str() == Some(key) {
             let value = entry.child_value(1);
-            return Some(value.as_variant().unwrap_or(value));
+            return Some(if value.is_type(glib::VariantTy::VARIANT) { value.as_variant().unwrap() } else { value });
         }
     }
     None
