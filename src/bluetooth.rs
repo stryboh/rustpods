@@ -465,7 +465,7 @@ impl BtTransport for BluetoothConnection {
 
         // Writable once connected, or with SO_ERROR set if it failed
         let weak: Weak<Inner> = Rc::downgrade(inner);
-        let watch = glib::source::unix_fd_add_local(
+        let watch = glib_unix::unix_fd_add_local(
             fd,
             IOCondition::OUT | IOCondition::ERR | IOCondition::HUP,
             move |fd, _condition| {
@@ -537,7 +537,7 @@ impl BtTransport for BluetoothConnection {
         // A hangup or error alone is dispatched too (always reported by poll),
         // or poll() would spin
         let weak: Weak<Inner> = Rc::downgrade(inner);
-        let id = glib::source::unix_fd_add_local(
+        let id = glib_unix::unix_fd_add_local(
             fd,
             IOCondition::IN | IOCondition::HUP | IOCondition::ERR,
             move |_fd, condition| match weak.upgrade() {
