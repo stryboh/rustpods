@@ -16,8 +16,7 @@ use gio::prelude::*;
 use glib::{Variant, VariantTy};
 use log::{info, warn};
 
-// TODO(merge): use crate::airpods_state / crate::airpods_settings instead of
-// this stand-in (it mirrors the C structs and helpers dbus_service.c uses).
+// C-style helper names over crate::airpods_state / crate::airpods_settings.
 pub use self::standin::*;
 
 /* D-Bus service constants */
@@ -320,7 +319,7 @@ impl Inner {
             "HdMic" => self.hd_mic.get().to_variant(),
             "HdMicAvailable" => self.hd_mic_available.get().to_variant(),
             "Reconnecting" => self.reconnecting.get().to_variant(),
-            "AudioSource" => state.audio_source.as_deref().unwrap_or("").to_variant(),
+            "AudioSource" => state.audio_source.unwrap_or("").to_variant(),
             "NearbyBattery" => {
                 /* Empty unless the AirPods are seen nearby but not connected here */
                 let mut entries: Vec<(&str, Variant)> = Vec::new();
@@ -334,7 +333,7 @@ impl Inner {
                     entries.push(("CaseCharging", case_charging.to_variant()));
                     entries.push((
                         "Host",
-                        state.nearby_host.as_deref().unwrap_or("").to_variant(),
+                        state.nearby_host.unwrap_or("").to_variant(),
                     ));
                     entries.push((
                         "Name",

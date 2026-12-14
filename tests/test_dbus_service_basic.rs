@@ -190,7 +190,7 @@ fn test_nearby_battery(bus: &str) {
         nearby_case: -1,
         case_advert_level: 40,
         case_advert_charging: true,
-        nearby_host: Some("none".into()),
+        nearby_host: Some("none"),
         nearby_in_case: true,
         nearby_lid_open: true,
         ..Default::default()
