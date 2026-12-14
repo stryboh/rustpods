@@ -448,17 +448,23 @@ impl Inner {
             return;
         };
         let weak = Rc::downgrade(self);
+        // link.passive is only in the first info's properties
+        let passive = Cell::new(false);
         let listener = link
             .add_listener_local()
             .info(move |info| {
                 let Some(mic) = weak.upgrade() else { return };
-                let passive = info
-                    .props()
-                    .and_then(|p| p.get("link.passive"))
-                    .is_some_and(|v| v == "true" || v == "1");
+                if let Some(v) = info.props().and_then(|p| p.get("link.passive")) {
+                    passive.set(v == "true" || v == "1");
+                }
+                let passive = passive.get();
                 // A passive link turns active when something records from
                 // the filter behind it
                 let active = matches!(info.state(), pw::link::LinkState::Active);
+                log::debug!(
+                    "HD microphone: link {id} passive={passive} state={:?}",
+                    info.state()
+                );
                 mic.link_counted(id, !passive || active);
             })
             .register();
