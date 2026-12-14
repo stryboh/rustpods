@@ -8,6 +8,12 @@
 #   ./install.sh              build and install
 #   ./install.sh --uninstall  stop nothing, remove the installed files
 #
+# The HD microphone's AAC decoder comes from a minimal FFmpeg built by
+# scripts/ffmpeg-static.sh and linked statically, so system FFmpeg upgrades
+# don't affect the binary. RUSTPODS_SYSTEM_FFMPEG=1 links the system's
+# libavcodec instead (needs libavcodec-dev). In a release archive the binary
+# is already built (bin/rustpods) and nothing is compiled.
+#
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -33,11 +39,21 @@ do_uninstall() {
 
 # Not named "install": that would shadow install(1) used below and recurse forever
 do_install() {
-    command -v cargo >/dev/null || { echo "cargo is needed (Rust toolchain)" >&2; exit 1; }
-    (cd "$SCRIPT_DIR" && cargo build --release)
+    local bin="$SCRIPT_DIR/bin/rustpods"
+    if [ ! -x "$bin" ]; then
+        command -v cargo >/dev/null || { echo "cargo is needed (Rust toolchain)" >&2; exit 1; }
+        if [ "${RUSTPODS_SYSTEM_FFMPEG:-0}" = 1 ]; then
+            (cd "$SCRIPT_DIR" && cargo build --release)
+        else
+            local ffmpeg
+            ffmpeg="$("$SCRIPT_DIR/scripts/ffmpeg-static.sh" | tail -n1)"
+            (cd "$SCRIPT_DIR" && FFMPEG_DIR="$ffmpeg" cargo build --release --features static-ffmpeg)
+        fi
+        bin="$SCRIPT_DIR/target/release/rustpods"
+    fi
 
     mkdir -p "$BIN_DIR" "$UNIT_DIR" "$DBUS_DIR"
-    install -m 0755 "$SCRIPT_DIR/target/release/rustpods" "$BIN_DIR/rustpods"
+    install -m 0755 "$bin" "$BIN_DIR/rustpods"
     install -m 0644 "$SCRIPT_DIR/data/$UNIT" "$UNIT_DIR/$UNIT"
     # D-Bus activation: Exec must be absolute, it only matters without systemd
     sed "s|^Exec=.*|Exec=$BIN_DIR/rustpods|" "$SCRIPT_DIR/data/$DBUS_SERVICE" > "$DBUS_DIR/$DBUS_SERVICE"
@@ -59,6 +75,6 @@ do_install() {
 case "${1:-}" in
     --uninstall) do_uninstall ;;
     ""|--install) do_install ;;
-    -h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' ;;
+    -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//' ;;
     *) echo "Unknown option: $1 (try --help)" >&2; exit 1 ;;
 esac

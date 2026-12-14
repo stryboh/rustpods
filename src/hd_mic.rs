@@ -22,9 +22,11 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
+use std::ptr;
 use std::rc::{Rc, Weak};
 use std::time::Duration;
 
+use ffmpeg_sys_next as ff;
 use log::{info, warn};
 use pipewire as pw;
 use pw::spa;
@@ -55,6 +57,8 @@ const RETRY_S: u32 = 5;
 /// which the AirPods stopped answering (22/11)
 const HD_MIC_STOP_DELAY_MS: u64 = 2000;
 
+const PADDING: usize = ff::AV_INPUT_BUFFER_PADDING_SIZE as usize;
+
 /// Sends a packet to the AirPods
 pub type SendFn = Box<dyn Fn(&[u8])>;
 
@@ -66,57 +70,104 @@ pub struct HdMicCallbacks {
 }
 
 // ============================================================================
-// AAC-ELD decoder
+// FFmpeg decoder
 // ============================================================================
 
-/// Fraunhofer's FDK AAC decoder, compiled into the binary (the fdk-aac
-/// crate builds its bundled source): no FFmpeg, nothing to rebuild when the
-/// system's codec libraries change. Not in C (FFmpeg there).
 struct Decoder {
-    fdk: RefCell<fdk_aac::dec::Decoder>,
-    pcm: RefCell<Vec<i16>>,
+    codec: *mut ff::AVCodecContext,
+    packet: *mut ff::AVPacket,
+    frame: *mut ff::AVFrame,
 }
 
 impl Decoder {
-    fn new_fdk() -> Option<fdk_aac::dec::Decoder> {
-        let mut fdk = fdk_aac::dec::Decoder::new(fdk_aac::dec::Transport::Raw);
-        fdk.config_raw(&ELD_ASC).ok()?;
-        Some(fdk)
-    }
-
-    /// open_decoder(): None if the decoder does not take the AAC-ELD config
+    /// open_decoder(): None if FFmpeg has no AAC decoder that opens AAC-ELD
+    /// as planar float
     fn open() -> Option<Decoder> {
-        Some(Decoder {
-            fdk: RefCell::new(Self::new_fdk()?),
-            // 2048 samples a channel, the most an AAC frame decodes to
-            pcm: RefCell::new(vec![0; 2048 * 8]),
-        })
+        // SAFETY: plain FFmpeg allocation calls; every pointer is checked
+        // before use and owned by `dec`, which frees them all in Drop (also
+        // on the early returns below).
+        unsafe {
+            let aac = ff::avcodec_find_decoder(ff::AVCodecID::AV_CODEC_ID_AAC);
+            let dec = Decoder {
+                codec: if aac.is_null() {
+                    ptr::null_mut()
+                } else {
+                    ff::avcodec_alloc_context3(aac)
+                },
+                packet: ff::av_packet_alloc(),
+                frame: ff::av_frame_alloc(),
+            };
+            if dec.codec.is_null() || dec.packet.is_null() || dec.frame.is_null() {
+                return None;
+            }
+
+            let extradata = ff::av_mallocz(ELD_ASC.len() + PADDING) as *mut u8;
+            if extradata.is_null() {
+                return None;
+            }
+            ptr::copy_nonoverlapping(ELD_ASC.as_ptr(), extradata, ELD_ASC.len());
+            // Owned by the codec context from here (freed by avcodec_free_context)
+            (*dec.codec).extradata = extradata;
+            (*dec.codec).extradata_size = ELD_ASC.len() as i32;
+            (*dec.codec).sample_rate = 48000;
+            ff::av_channel_layout_default(&mut (*dec.codec).ch_layout, 1);
+            if ff::avcodec_open2(dec.codec, aac, ptr::null_mut()) != 0
+                || (*dec.codec).sample_fmt != ff::AVSampleFormat::AV_SAMPLE_FMT_FLTP
+            {
+                return None;
+            }
+            Some(dec)
+        }
     }
 
-    /// Forget the previous stream (a new recording)
     fn flush(&self) {
-        if let Some(fdk) = Self::new_fdk() {
-            *self.fdk.borrow_mut() = fdk;
-        }
+        // SAFETY: codec is a valid, opened context (checked in open())
+        unsafe { ff::avcodec_flush_buffers(self.codec) }
     }
 
-    /// Decode one AAC-ELD frame; the samples (float, mono), or false for a
-    /// lost frame
+    /// Decode one AAC-ELD frame; the samples (planar float, mono), or None for
+    /// a lost frame
     fn decode(&self, frame: &[u8], out: &mut Vec<f32>) -> bool {
-        let mut fdk = self.fdk.borrow_mut();
-        let mut pcm = self.pcm.borrow_mut();
-        // fill() returns the bytes it took: a raw frame goes in whole
-        if fdk.fill(frame).ok() != Some(frame.len()) || fdk.decode_frame(&mut pcm).is_err() {
-            return false;
+        let mut buf = [0u8; 256 + PADDING];
+        let len = frame.len().min(256);
+        buf[..len].copy_from_slice(&frame[..len]);
+        // SAFETY: packet/frame/codec are valid (open()). The packet points at
+        // `buf`, which outlives the send call and carries the zeroed padding
+        // FFmpeg requires; the packet is not reference-counted (buf == NULL)
+        // so FFmpeg copies the data. The frame's data[0] holds nb_samples
+        // floats for the planar float format checked in open().
+        unsafe {
+            (*self.packet).data = buf.as_mut_ptr();
+            (*self.packet).size = len as i32;
+            let sent = ff::avcodec_send_packet(self.codec, self.packet);
+            (*self.packet).data = ptr::null_mut();
+            (*self.packet).size = 0;
+            if sent < 0 || ff::avcodec_receive_frame(self.codec, self.frame) < 0 {
+                return false;
+            }
+            let n = (*self.frame).nb_samples.max(0) as usize;
+            let data = (*self.frame).data[0] as *const f32;
+            out.clear();
+            if !data.is_null() {
+                out.extend_from_slice(std::slice::from_raw_parts(data, n));
+            }
+            true
         }
-        let n = fdk.decoded_frame_size().min(pcm.len());
-        out.clear();
-        out.extend(pcm[..n].iter().map(|&s| s as f32 / 32768.0));
-        true
     }
 }
 
-/// Whether the AAC-ELD decoder opens (exposed for the tests)
+impl Drop for Decoder {
+    fn drop(&mut self) {
+        // SAFETY: the free functions accept NULL and reset the pointers
+        unsafe {
+            ff::avcodec_free_context(&mut self.codec);
+            ff::av_packet_free(&mut self.packet);
+            ff::av_frame_free(&mut self.frame);
+        }
+    }
+}
+
+/// Whether FFmpeg opens the AAC-ELD decoder (exposed for the tests)
 pub fn hd_mic_can_decode() -> bool {
     Decoder::open().is_some()
 }
@@ -830,6 +881,7 @@ impl HdMic {
             if !self.inner.decoder.decode(frame, &mut samples) {
                 continue; // A lost frame: a 7.5 ms gap
             }
+            // The native decoder gives planar float
             self.inner.state.borrow_mut().ring_push(&samples);
         }
     }
@@ -936,7 +988,7 @@ mod tests {
         frames
     }
 
-    /// Not in the C tests: the real frames decode to 480
+    /// Not in the C tests: the real frames decode through the FFI to 480
     /// near-silent samples each
     #[test]
     fn decode_fixture_frames() {

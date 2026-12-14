@@ -1,0 +1,68 @@
+# Test and build rustpods with a statically linked minimal FFmpeg
+# (scripts/ffmpeg-static.sh). Every push uploads the archive as a workflow
+# artifact; a v* tag also publishes it as a GitHub release.
+name: build
+
+on:
+  push:
+    branches: [master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    # The oldest supported Ubuntu: the binary needs this glibc/PipeWire or newer
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config nasm libglib2.0-dev \
+            libdbus-1-dev libpipewire-0.3-dev libclang-dev dbus
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache FFmpeg
+        uses: actions/cache@v4
+        with:
+          path: target/ffmpeg-static
+          key: ffmpeg-static-${{ runner.os }}-${{ hashFiles('scripts/ffmpeg-static.sh') }}
+
+      - name: Minimal static FFmpeg
+        run: echo "FFMPEG_DIR=$(scripts/ffmpeg-static.sh | tail -n1)" >> "$GITHUB_ENV"
+
+      - name: Test
+        run: cargo test --features static-ffmpeg
+
+      - name: Build
+        run: cargo build --release --features static-ffmpeg
+
+      - name: Package
+        run: |
+          name=rustpods-x86_64-linux
+          mkdir -p "$name/bin" "$name/scripts"
+          cp target/release/rustpods "$name/bin/"
+          cp -r data install.sh LICENSE* README* "$name/" 2>/dev/null || true
+          cp scripts/ffmpeg-static.sh "$name/scripts/"
+          tar -czf "$name.tar.gz" "$name"
+          sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"
+          ldd "$name/bin/rustpods"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rustpods-x86_64-linux
+          path: rustpods-x86_64-linux.tar.gz*
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --generate-notes \
+            rustpods-x86_64-linux.tar.gz rustpods-x86_64-linux.tar.gz.sha256
