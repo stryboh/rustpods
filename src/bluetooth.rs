@@ -143,7 +143,8 @@ fn errno() -> i32 {
 }
 
 fn strerror(err: i32) -> String {
-    std::io::Error::from_raw_os_error(err).to_string()
+    std::io::Error::from_raw_os_error(err)
+        .to_string()
         .split(" (os error")
         .next()
         .unwrap_or_default()
@@ -245,7 +246,10 @@ impl Inner {
 
     fn connect_succeeded(&self) {
         self.stop_connecting();
-        info!("Connected to {}", self.address.borrow().as_deref().unwrap_or("(null)"));
+        info!(
+            "Connected to {}",
+            self.address.borrow().as_deref().unwrap_or("(null)")
+        );
         self.set_state(BluetoothState::Connected, None);
     }
 
@@ -376,7 +380,11 @@ impl BtTransport for BluetoothConnection {
         // Create L2CAP socket, non-blocking from the start
         // SAFETY: plain socket(2) call; the fd is owned by `inner` from here.
         let fd = unsafe {
-            libc::socket(libc::AF_BLUETOOTH, libc::SOCK_SEQPACKET | libc::SOCK_NONBLOCK, BTPROTO_L2CAP)
+            libc::socket(
+                libc::AF_BLUETOOTH,
+                libc::SOCK_SEQPACKET | libc::SOCK_NONBLOCK,
+                BTPROTO_L2CAP,
+            )
         };
         inner.socket_fd.set(fd);
         if fd < 0 {
@@ -416,7 +424,10 @@ impl BtTransport for BluetoothConnection {
 
         // Wait for an encrypted link: some AirPods (seen with Pro 3) refuse the
         // channel on a link not encrypted yet ("Permission denied")
-        let security = BtSecurity { level: BT_SECURITY_MEDIUM, key_size: 0 };
+        let security = BtSecurity {
+            level: BT_SECURITY_MEDIUM,
+            key_size: 0,
+        };
         // SAFETY: setsockopt reads size_of::<BtSecurity>() bytes from `security`.
         let rc = unsafe {
             libc::setsockopt(
@@ -442,7 +453,10 @@ impl BtTransport for BluetoothConnection {
 
         inner.set_state(BluetoothState::Connecting, None);
 
-        info!("Connecting to {} on PSM 0x{:04X}...", address, AIRPODS_L2CAP_PSM);
+        info!(
+            "Connecting to {} on PSM 0x{:04X}...",
+            address, AIRPODS_L2CAP_PSM
+        );
 
         // SAFETY: addr is a valid sockaddr_l2 of the size given.
         let rc = unsafe {
@@ -507,7 +521,12 @@ impl BtTransport for BluetoothConnection {
 
         // SAFETY: send reads data.len() bytes from data.
         let sent = unsafe {
-            libc::send(inner.socket_fd.get(), data.as_ptr() as *const libc::c_void, data.len(), 0)
+            libc::send(
+                inner.socket_fd.get(),
+                data.as_ptr() as *const libc::c_void,
+                data.len(),
+                0,
+            )
         };
         if sent < 0 {
             let err = errno();

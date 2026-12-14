@@ -79,15 +79,21 @@ impl Default for AapLinkTimings {
     }
 }
 
+/// A new session: (address, name) (C `AapLinkCallbacks.connected`)
+pub type AapConnectedCallback = Box<dyn Fn(&str, &str)>;
+
+/// A parsed packet (C `AapLinkCallbacks.packet`)
+pub type AapPacketCallback = Box<dyn Fn(&AapPacket<'_>)>;
+
 /// C `AapLinkCallbacks`
 pub struct AapLinkCallbacks {
     /// A new session started (not called when the link is silently re-opened):
     /// (address, name)
-    pub connected: Box<dyn Fn(&str, &str)>,
+    pub connected: AapConnectedCallback,
     /// The session ended: clients must be told and the state forgotten
     pub disconnected: Box<dyn Fn()>,
     /// A packet the parser understood
-    pub packet: Box<dyn Fn(&AapPacket<'_>)>,
+    pub packet: AapPacketCallback,
 }
 
 /// Creates the transport (C `bt_connection_new`, or the fake in tests)
@@ -148,9 +154,11 @@ fn add_timeout(
     f: impl Fn(&Rc<Inner>) -> ControlFlow + 'static,
 ) -> SourceId {
     let weak: Weak<Inner> = Rc::downgrade(inner);
-    glib::timeout_add_local(Duration::from_millis(ms as u64), move || match weak.upgrade() {
-        Some(inner) => f(&inner),
-        None => ControlFlow::Break,
+    glib::timeout_add_local(Duration::from_millis(ms as u64), move || {
+        match weak.upgrade() {
+            Some(inner) => f(&inner),
+            None => ControlFlow::Break,
+        }
     })
 }
 
@@ -171,11 +179,17 @@ impl Inner {
     }
 
     fn address_str(&self) -> String {
-        self.address.borrow().clone().unwrap_or_else(|| "(null)".to_owned())
+        self.address
+            .borrow()
+            .clone()
+            .unwrap_or_else(|| "(null)".to_owned())
     }
 
     fn name_str(&self) -> String {
-        self.name.borrow().clone().unwrap_or_else(|| "(null)".to_owned())
+        self.name
+            .borrow()
+            .clone()
+            .unwrap_or_else(|| "(null)".to_owned())
     }
 }
 
@@ -208,7 +222,9 @@ fn pump_send_queue(inner: &Rc<Inner>) {
             conn.send(&packet);
         }
 
-        inner.next_send_us.set(now + inner.timings.send_gap_ms as i64 * 1000);
+        inner
+            .next_send_us
+            .set(now + inner.timings.send_gap_ms as i64 * 1000);
     }
 }
 
@@ -345,7 +361,11 @@ fn start_notif_retry(inner: &Rc<Inner>) {
     cancel_notif_retry(inner);
     inner.battery_received.set(false);
     inner.notif_retry_attempts.set(0);
-    let id = add_timeout(inner, inner.timings.notif_retry_interval_ms, notif_retry_timeout_cb);
+    let id = add_timeout(
+        inner,
+        inner.timings.notif_retry_interval_ms,
+        notif_retry_timeout_cb,
+    );
     *inner.notif_retry_timeout_id.borrow_mut() = Some(id);
 }
 
@@ -577,7 +597,11 @@ fn connect_link(inner: &Rc<Inner>) {
         *inner.bt_conn.borrow_mut() = Some(conn);
     }
 
-    info!("Connecting to AirPods: {} ({})", inner.name_str(), inner.address_str());
+    info!(
+        "Connecting to AirPods: {} ({})",
+        inner.name_str(),
+        inner.address_str()
+    );
 
     let conn = inner.conn().expect("transport just created");
     let address = inner.address.borrow().clone().unwrap_or_default();

@@ -131,7 +131,10 @@ impl Device {
 
     /// The learned discharge rate is kept per device
     fn save_learned_drain_rate(&self) {
-        info!("Learned discharge rate: {:.1} %/h", self.battery_estimator.drain_rate);
+        info!(
+            "Learned discharge rate: {:.1} %/h",
+            self.battery_estimator.drain_rate
+        );
         config_save_drain_rate(
             self.address().as_deref().unwrap_or(""),
             self.battery_estimator.drain_rate,
@@ -241,10 +244,15 @@ impl Device {
     pub fn session_ended(&mut self) {
         let (connected, address, name) = {
             let state = self.state.borrow();
-            (state.connected, state.device_address.clone(), state.device_name.clone())
+            (
+                state.connected,
+                state.device_address.clone(),
+                state.device_name.clone(),
+            )
         };
         if connected {
-            self.dbus.emit_device_disconnected(address.as_deref(), name.as_deref());
+            self.dbus
+                .emit_device_disconnected(address.as_deref(), name.as_deref());
         }
 
         // Let clients restore the volume lowered for a conversation
@@ -312,7 +320,10 @@ impl Device {
 
                 // Left and right of the ear detection follow the primary pod
                 if battery.primary_known {
-                    let changed = self.state.borrow_mut().set_primary_left(battery.primary_left);
+                    let changed = self
+                        .state
+                        .borrow_mut()
+                        .set_primary_left(battery.primary_left);
                     if changed {
                         self.emit_all(&["LeftInEar", "RightInEar"]);
                     }
@@ -357,7 +368,11 @@ impl Device {
                     if changed {
                         state.ear_detection.both_in_case = in_case;
                     }
-                    (changed, state.ear_detection.left_in_ear, state.ear_detection.right_in_ear)
+                    (
+                        changed,
+                        state.ear_detection.left_in_ear,
+                        state.ear_detection.right_in_ear,
+                    )
                 };
                 if in_case_changed {
                     self.emit("InCase");
@@ -387,7 +402,9 @@ impl Device {
                     if *enabled { "enabled" } else { "disabled" }
                 );
 
-                self.state.borrow_mut().set_conversational_awareness(*enabled);
+                self.state
+                    .borrow_mut()
+                    .set_conversational_awareness(*enabled);
 
                 self.emit("ConversationalAwareness");
             }
@@ -398,7 +415,10 @@ impl Device {
 
                 if speaking >= 0 && (speaking != 0) != self.ca_speaking {
                     self.ca_speaking = speaking != 0;
-                    info!("Conversation {}", if self.ca_speaking { "started" } else { "ended" });
+                    info!(
+                        "Conversation {}",
+                        if self.ca_speaking { "started" } else { "ended" }
+                    );
                     self.dbus.emit_speaking_changed(self.ca_speaking);
                 }
             }
@@ -662,7 +682,11 @@ impl Device {
             s.case_advert_charging = charging;
             s.nearby_valid
         };
-        info!("Case: {}%{}", level, if charging { " (charging)" } else { "" });
+        info!(
+            "Case: {}%{}",
+            level,
+            if charging { " (charging)" } else { "" }
+        );
 
         self.emit_all(&["BatteryCase", "ChargingCase"]);
         if nearby_valid {
