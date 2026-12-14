@@ -15,7 +15,11 @@ const AIRPODS: &str = "00:00:00:00:00:0A";
 
 const FAKE_PACTL: &str = "#!/bin/sh\n\
 case \"$1\" in\n\
-list) [ \"$2\" = sinks ] && cat \"$FAKE_PACTL_DIR/sinks\" || cat \"$FAKE_PACTL_DIR/inputs\";;\n\
+list) case \"$2\" in\n  \
+sinks) cat \"$FAKE_PACTL_DIR/sinks\";;\n  \
+cards) cat \"$FAKE_PACTL_DIR/cards\" 2>/dev/null;;\n  \
+*) cat \"$FAKE_PACTL_DIR/inputs\";;\n  \
+esac;;\n\
 load-module) echo \"$*\" >> \"$FAKE_PACTL_DIR/log\"\n  \
 [ -e \"$FAKE_PACTL_DIR/fail-load\" ] && exit 1; echo 42;;\n\
 *) echo \"$*\" >> \"$FAKE_PACTL_DIR/log\";;\n\
@@ -135,6 +139,32 @@ fn colon_naming(env: &Env) {
     assert_eq!(actions, "suspend-sink 7 1\nsuspend-sink 7 0\n");
 }
 
+/// With an A2DP profile, the card goes off and back, its streams (playing
+/// or paused) waiting on the muted output
+fn profile_toggle(env: &Env) {
+    env.setup(SINKS, INPUTS, false);
+    env.write_file(
+        "cards",
+        "Card #3\n\tName: bluez_card.00_00_00_00_00_0B\n\tActive Profile: a2dp-sink\n\
+Card #4\n\tName: bluez_card.00_00_00_00_00_0A\n\tActive Profile: a2dp-sink-aac\n",
+    );
+    let actions = env.restart("output");
+    let _ = std::fs::remove_file(env.dir.join("cards"));
+    assert!(logged("Restarted the sound playing to the AirPods"));
+    assert_eq!(
+        actions,
+        "load-module module-null-sink sink_name=earport_handoff \
+         sink_properties=device.description=EarPort\n\
+         move-sink-input 20 earport_handoff\n\
+         move-sink-input 21 earport_handoff\n\
+         set-card-profile bluez_card.00_00_00_00_00_0A off\n\
+         set-card-profile bluez_card.00_00_00_00_00_0A a2dp-sink-aac\n\
+         move-sink-input 20 7\n\
+         move-sink-input 21 7\n\
+         unload-module 42\n"
+    );
+}
+
 /// Nothing to restart: no AirPods output, or nothing playing to it
 fn nothing_playing(env: &Env) {
     env.setup(
@@ -225,6 +255,7 @@ fn audio_route() {
     colon_naming(&env);
     nothing_playing(&env);
     output(&env);
+    profile_toggle(&env);
     load_fails(&env);
     one_at_a_time(&env);
 }
