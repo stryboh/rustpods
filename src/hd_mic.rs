@@ -21,7 +21,7 @@
 //! buffer needs no lock.
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::ptr;
 use std::rc::{Rc, Weak};
 use std::time::Duration;
@@ -262,6 +262,9 @@ struct Inner {
     loop_source: RefCell<Option<glib::SourceId>>,
     /// Inside a PipeWire callback: the connection is not destroyed from there
     in_pw_callback: Cell<bool>,
+    /// Links leaving our source, bound to read link.passive (not in the
+    /// registry's global properties). Not in C.
+    link_proxies: RefCell<HashMap<u32, (pw::link::Link, pw::link::LinkListener)>>,
     // Dropped last (see Drop for HdMic)
     context: pw::context::ContextRc,
     loop_: pw::loop_::LoopRc,
@@ -412,24 +415,68 @@ impl Inner {
         self.pw.borrow().as_ref().map(|c| c.stream.node_id())
     }
 
-    fn on_global(&self, id: u32, is_link: bool, output_node: Option<&str>) {
-        if !is_link {
-            return;
-        }
+    /// A link leaving our source? (C: on_global's checks)
+    fn is_our_link(&self, output_node: Option<&str>) -> bool {
         let Some(node_id) = self.stream_node_id() else {
-            return;
+            return false;
         };
         // strtoul: leading digits, 0 if none
-        let Some(output) = output_node else { return };
+        let Some(output) = output_node else {
+            return false;
+        };
         let digits: String = output
             .trim_start()
             .chars()
             .take_while(|c| c.is_ascii_digit())
             .collect();
-        if digits.parse::<u64>().unwrap_or(0) != node_id as u64 {
+        digits.parse::<u64>().unwrap_or(0) == node_id as u64
+    }
+
+    /// Not in C: a passive link (a filter such as a noise-suppression chain
+    /// that only runs when something records from *it*) is not a recording
+    /// until it turns active.
+    /// Counting it kept the AirPods' microphone open for good: the stem then
+    /// only muted, and phone calls on the iPhone had no sound. Its
+    /// link.passive is only in the link's info, so the link is bound; if
+    /// that fails it counts, as in C.
+    fn watch_link(self: &Rc<Self>, global: &pw::registry::GlobalObject<&spa::utils::dict::DictRef>) {
+        let id = global.id;
+        let registry = self.pw.borrow().as_ref().and_then(|c| c.registry.clone());
+        let link = registry.and_then(|r| r.bind::<pw::link::Link, _>(global).ok());
+        let Some(link) = link else {
+            self.link_counted(id, true);
+            return;
+        };
+        let weak = Rc::downgrade(self);
+        let listener = link
+            .add_listener_local()
+            .info(move |info| {
+                let Some(mic) = weak.upgrade() else { return };
+                let passive = info
+                    .props()
+                    .and_then(|p| p.get("link.passive"))
+                    .is_some_and(|v| v == "true" || v == "1");
+                // A passive link turns active when something records from
+                // the filter behind it
+                let active = matches!(info.state(), pw::link::LinkState::Active);
+                mic.link_counted(id, !passive || active);
+            })
+            .register();
+        self.link_proxies.borrow_mut().insert(id, (link, listener));
+    }
+
+    /// A link that records (or no longer does)
+    fn link_counted(self: &Rc<Self>, id: u32, records: bool) {
+        if !records {
+            if self.state.borrow().links.contains(&id) {
+                self.link_gone(id);
+            }
             return;
         }
-        self.state.borrow_mut().links.insert(id);
+        let added = self.state.borrow_mut().links.insert(id);
+        if !added {
+            return;
+        }
         self.cancel_stop();
         let capturing = self.state.borrow().capturing;
         if !capturing {
@@ -438,6 +485,16 @@ impl Inner {
     }
 
     fn on_global_remove(self: &Rc<Self>, id: u32) {
+        let proxy = self.link_proxies.borrow_mut().remove(&id);
+        if let Some(proxy) = proxy {
+            // Not its own callback running: safe to drop, but from the GLib
+            // loop all the same, like the connection
+            glib::idle_add_local_once(move || drop(proxy));
+        }
+        self.link_gone(id);
+    }
+
+    fn link_gone(self: &Rc<Self>, id: u32) {
         let empty = {
             let mut st = self.state.borrow_mut();
             st.links.remove(&id) && st.links.is_empty()
@@ -483,6 +540,14 @@ impl Inner {
     fn pipewire_close(&self) {
         self.stop_capture();
         self.state.borrow_mut().links.clear();
+        // Before the connection they belong to, and like it never from
+        // within a PipeWire callback
+        let proxies: Vec<_> = self.link_proxies.borrow_mut().drain().map(|(_, v)| v).collect();
+        if self.in_pw_callback.get() {
+            glib::idle_add_local_once(move || drop(proxies));
+        } else {
+            drop(proxies);
+        }
         let conn = self.pw.borrow_mut().take();
         if let Some(conn) = conn {
             self.state.borrow_mut().muted = false;
@@ -621,9 +686,13 @@ impl Inner {
                     let Some(mic) = w_global.upgrade() else {
                         return;
                     };
-                    let is_link = global.type_ == pw::types::ObjectType::Link;
+                    if global.type_ != pw::types::ObjectType::Link {
+                        return;
+                    }
                     let Some(props) = global.props else { return };
-                    mic.on_global(global.id, is_link, props.get(*pw::keys::LINK_OUTPUT_NODE));
+                    if mic.is_our_link(props.get(*pw::keys::LINK_OUTPUT_NODE)) {
+                        mic.watch_link(global);
+                    }
                 })
                 .global_remove(move |id| {
                     if let Some(mic) = w_remove.upgrade() {
@@ -706,6 +775,7 @@ impl HdMic {
             stop_id: RefCell::new(None),
             loop_source: RefCell::new(None),
             in_pw_callback: Cell::new(false),
+            link_proxies: RefCell::new(HashMap::new()),
             context,
             loop_,
         });
