@@ -22,7 +22,7 @@ if [ "$(id -u)" -eq 0 ]; then
     exit 1
 fi
 
-uninstall() {
+do_uninstall() {
     rm -fv "$BIN_DIR/rustpods" "$UNIT_DIR/$UNIT" "$DBUS_DIR/$DBUS_SERVICE"
     if systemctl --user is-active --quiet "$UNIT" 2>/dev/null; then
         echo "Note: $UNIT is still running; stop it with: systemctl --user disable --now $UNIT"
@@ -31,7 +31,8 @@ uninstall() {
     echo "Removed. Your settings stay in ${XDG_CONFIG_HOME:-$HOME/.config}/earport/."
 }
 
-install() {
+# Not named "install": that would shadow install(1) used below and recurse forever
+do_install() {
     command -v cargo >/dev/null || { echo "cargo is needed (Rust toolchain)" >&2; exit 1; }
     (cd "$SCRIPT_DIR" && cargo build --release)
 
@@ -56,8 +57,8 @@ install() {
 }
 
 case "${1:-}" in
-    --uninstall) uninstall ;;
-    ""|--install) install ;;
+    --uninstall) do_uninstall ;;
+    ""|--install) do_install ;;
     -h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' ;;
     *) echo "Unknown option: $1 (try --help)" >&2; exit 1 ;;
 esac
