@@ -161,7 +161,7 @@ fn now_us() -> i64 {
 
 /// Whole seconds let GLib group the wakeups; tests shorten the delays
 fn add_timeout(ms: u32, f: impl FnMut() -> ControlFlow + 'static) -> SourceId {
-    if ms % 1000 == 0 {
+    if ms.is_multiple_of(1000) {
         glib::timeout_add_seconds_local(ms / 1000, f)
     } else {
         glib::timeout_add_local(std::time::Duration::from_millis(ms as u64), f)
