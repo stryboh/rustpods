@@ -601,8 +601,9 @@ fn on_link_disconnected() {
 
 /// Have the AirPods report double and triple presses (turned into track
 /// changes) instead of acting on them, and single presses while an
-/// application records, from the HD microphone or any input (mute, as in a
-/// call on the iPhone; play/pause otherwise). shortcut: always a single press, whatever the call setting
+/// application records, from the HD microphone or any input, if
+/// stem_mutes_mic is set (mute, as in a call on the iPhone). Otherwise the
+/// AirPods keep single presses: play/pause. shortcut: always a single press, whatever the call setting
 /// (0x24, press once or twice to mute); read it if someone asks.
 fn send_stem_presses() {
     let mut mask = if config().stem_track_controls {
@@ -610,7 +611,7 @@ fn send_stem_presses() {
     } else {
         0x00
     };
-    if app(|a| a.mic_capturing.get() || a.recording.get()) {
+    if config().stem_mutes_mic && app(|a| a.mic_capturing.get() || a.recording.get()) {
         mask |= AAP_STEM_MASK_SINGLE;
     }
     let packet = aap_build_control_cmd(AAP_CTRL_STEM_PRESSES, &[mask]);

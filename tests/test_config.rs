@@ -77,6 +77,7 @@ fn test_save_load() {
         hd_mic: true,
         apple_handoff: false,
         stem_track_controls: false,
+        stem_mutes_mic: true,
         research_log: false,
     };
     assert!(config_save(&config));

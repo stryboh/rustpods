@@ -128,6 +128,9 @@ pub struct EarPortConfig {
     pub hd_mic: bool,
     /// Double/triple press: next/previous track
     pub stem_track_controls: bool,
+    /// Single press mutes the microphone while an application records
+    /// (hidden, set by hand). Off: a single press is always play/pause.
+    pub stem_mutes_mic: bool,
     /// Log unknown packets (hidden, set by hand)
     pub research_log: bool,
 }
@@ -146,6 +149,7 @@ pub fn config_get_defaults() -> EarPortConfig {
         apple_handoff: false,
         hd_mic: false,
         stem_track_controls: true,
+        stem_mutes_mic: false,
         research_log: false,
     }
 }
@@ -184,6 +188,9 @@ pub fn config_load() -> EarPortConfig {
     if let Some(v) = get_bool(&kf, CONFIG_GROUP, "stem_track_controls") {
         config.stem_track_controls = v;
     }
+    if let Some(v) = get_bool(&kf, CONFIG_GROUP, "stem_mutes_mic") {
+        config.stem_mutes_mic = v;
+    }
     if let Some(v) = get_bool(&kf, CONFIG_GROUP, "research_log") {
         config.research_log = v;
     }
@@ -206,7 +213,10 @@ pub fn config_save(config: &EarPortConfig) -> bool {
     kf.set_boolean(CONFIG_GROUP, "apple_handoff", config.apple_handoff);
     kf.set_boolean(CONFIG_GROUP, "hd_mic", config.hd_mic);
     kf.set_boolean(CONFIG_GROUP, "stem_track_controls", config.stem_track_controls);
-    // Hidden option: only kept when set
+    // Hidden options: only kept when set
+    if config.stem_mutes_mic {
+        kf.set_boolean(CONFIG_GROUP, "stem_mutes_mic", true);
+    }
     if config.research_log {
         kf.set_boolean(CONFIG_GROUP, "research_log", true);
     }
