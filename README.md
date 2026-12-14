@@ -62,7 +62,9 @@ PipeWire doesn't include it.
 
 Plain `cargo build` links the system's libavcodec instead (needs `libavcodec-dev`).
 `PORTING.md` has the porting rules, and `TESTING.md` the live test checklist. CI
-(`.github/workflows/build.yml`) builds every push; a `v*` tag publishes a release.
+(`.github/workflows/build.yml`) tests and builds every push. When a push to `master` passes,
+CI tags it and publishes a release: the next patch version, or the version in `Cargo.toml` if
+that is newer (bump it there for a minor or major release).
 
 ## License
 

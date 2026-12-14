@@ -1,17 +1,26 @@
 # Test and build rustpods with a statically linked minimal FFmpeg
-# (scripts/ffmpeg-static.sh). Every push uploads the archive as a workflow
-# artifact; a v* tag also publishes it as a GitHub release.
+# (scripts/ffmpeg-static.sh). Every run uploads the archive as a workflow
+# artifact. A successful push to master also tags the commit and publishes a
+# GitHub release:
+#   - v<version> from Cargo.toml if that is newer than the latest tag
+#     (bump Cargo.toml for a minor/major release),
+#   - otherwise the latest tag with the patch number + 1.
+# The binary reports the same version. Tags made with GITHUB_TOKEN don't
+# start new workflow runs, so this doesn't loop.
 name: build
 
 on:
   push:
     branches: [master]
-    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -19,6 +28,25 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # tags, for the next version
+
+      - name: Version
+        id: version
+        run: |
+          cargo_v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)
+          last=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n1)
+          last=${last#v}
+          if [ -z "$last" ] || [ "$(printf '%s\n%s\n' "$last" "$cargo_v" | sort -V | tail -n1)" != "$last" ]; then
+            next=$cargo_v
+          else
+            IFS=. read -r ma mi pa <<<"$last"
+            next="$ma.$mi.$((pa + 1))"
+          fi
+          echo "Latest tag: ${last:-none}, Cargo.toml: $cargo_v, next: $next"
+          echo "next=$next" >> "$GITHUB_OUTPUT"
+          # The binary prints this version
+          sed -i "0,/^version = \".*\"/s//version = \"$next\"/" Cargo.toml
 
       - name: Build dependencies
         run: |
@@ -48,7 +76,7 @@ jobs:
           name=rustpods-x86_64-linux
           mkdir -p "$name/bin" "$name/scripts"
           cp target/release/rustpods "$name/bin/"
-          cp -r data install.sh LICENSE* README* "$name/" 2>/dev/null || true
+          cp -r data install.sh LICENSE README.md "$name/"
           cp scripts/ffmpeg-static.sh "$name/scripts/"
           tar -czf "$name.tar.gz" "$name"
           sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"
@@ -59,10 +87,11 @@ jobs:
           name: rustpods-x86_64-linux
           path: rustpods-x86_64-linux.tar.gz*
 
-      - name: Release
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Tag and release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: v${{ steps.version.outputs.next }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --generate-notes \
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "rustpods $TAG" --generate-notes \
             rustpods-x86_64-linux.tar.gz rustpods-x86_64-linux.tar.gz.sha256
