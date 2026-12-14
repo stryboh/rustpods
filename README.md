@@ -12,20 +12,49 @@ quality while an application records.
 
 ## Install
 
-From a release archive (no build tools needed; Ubuntu 24.04 or newer, or any distro
-with glibc 2.39+ and PipeWire):
+Needs BlueZ, PipeWire (with its PulseAudio server) and `pactl`. `pactl` gets the sound
+back after the iPhone had the AirPods.
 
-    tar -xf rustpods-x86_64-linux.tar.gz && rustpods-x86_64-linux/install.sh
+### Release binary (any x86-64 distro, glibc 2.35+)
 
-From source (Rust, a C compiler, `pkg-config`, and the development headers for glib,
-dbus, PipeWire and libclang):
+    curl -LO https://github.com/stryboh/rustpods/releases/latest/download/rustpods-x86_64-linux.tar.gz
+    tar -xf rustpods-x86_64-linux.tar.gz
+    rustpods-x86_64-linux/install.sh
+
+Runtime packages, if missing:
+
+- Ubuntu/Debian: `sudo apt install pipewire-pulse pulseaudio-utils bluez`
+- Arch, CachyOS, EndeavourOS, Manjaro: `sudo pacman -S --needed pipewire-pulse libpulse bluez bluez-utils`
+
+### From source
+
+Build dependencies:
+
+- Ubuntu/Debian: `sudo apt install cargo build-essential nasm curl xz-utils pkg-config libglib2.0-dev libdbus-1-dev libpipewire-0.3-dev libclang-dev`
+- Arch and derivatives: `sudo pacman -S --needed rust base-devel nasm curl clang pkgconf glib2 dbus pipewire`
+
+Ubuntu 24.04's `cargo` may be too old for the dependencies. If the build complains about the
+Rust version, install Rust with [rustup](https://rustup.rs) instead. Then:
 
     ./install.sh
 
-`install.sh` installs into `~/.local` and starts nothing; it prints the commands to
-enable the service. To build the HD microphone's AAC decoder, `scripts/ffmpeg-static.sh`
-builds a minimal FFmpeg from a pinned, checksummed source tarball, with only the AAC
-decoder. The binary links it statically, so system FFmpeg upgrades don't affect it.
+### Start it
+
+`install.sh` installs into `~/.local` (binary, systemd user unit, D-Bus activation file) and
+starts nothing. Only one AirPods daemon can use the AirPods at a time, so stop librepods or
+EarPort's daemon first if you run one. Then:
+
+    systemctl --user enable --now rustpods.service
+    journalctl --user -u rustpods -f
+
+Pair the AirPods once with your desktop's Bluetooth settings or `bluetoothctl`.
+
+The HD microphone's AAC decoder comes from `scripts/ffmpeg-static.sh`. It builds a minimal
+FFmpeg from a pinned, checksummed source tarball, with only the AAC decoder, and the
+binary links it statically. System FFmpeg upgrades don't affect it.
+
+On Arch, PipeWire already includes the AAC Bluetooth codec for music. Ubuntu's
+PipeWire doesn't include it.
 
 ## Development
 
