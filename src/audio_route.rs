@@ -19,7 +19,10 @@ use std::ffi::OsStr;
 /// restarted, 2 no AirPods output, 3 nothing playing to it, 4 no muted output.
 /// The streams move to the muted output, so nothing plays on the speakers
 /// meanwhile.
-const RESTART_SCRIPT: &str = r#"sink=$(pactl list sinks short | awk -v p="bluez_output.$1." 'index($2, p) == 1 { print $1; exit }')
+/// $3: the same address with colons: WirePlumber 0.5 names the AirPods output
+/// "bluez_output.AC:07:75:F0:31:02" (a filter in front of the Bluetooth node),
+/// older versions "bluez_output.AC_07_75_F0_31_02.1".
+const RESTART_SCRIPT: &str = r#"sink=$(pactl list sinks short | awk -v p="bluez_output.$1." -v q="bluez_output.$3" 'index($2, p) == 1 || $2 == q || index($2, q ".") == 1 { print $1; exit }')
 [ -n "$sink" ] || exit 2
 restart_output() {
   pactl suspend-sink "$sink" 1 && sleep 0.5 && pactl suspend-sink "$sink" 0 || exit 4
@@ -79,13 +82,14 @@ pub fn audio_route_restart(airpods_address: Option<&str>, mode: &str) {
     );
     // pactl output is parsed: untranslated
     launcher.setenv("LC_ALL", "C", true);
-    let argv: [&OsStr; 6] = [
+    let argv: [&OsStr; 7] = [
         OsStr::new("sh"),
         OsStr::new("-c"),
         OsStr::new(RESTART_SCRIPT),
         OsStr::new("earport-audio-route"),
         OsStr::new(&name),
         OsStr::new(mode),
+        OsStr::new(address),
     ];
     let proc = match launcher.spawn(&argv) {
         Ok(proc) => proc,

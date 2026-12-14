@@ -120,6 +120,21 @@ fn streams(env: &Env) {
     );
 }
 
+/// WirePlumber 0.5 names the output "bluez_output.<address with colons>"
+/// (a filter in front of the Bluetooth node): still found
+fn colon_naming(env: &Env) {
+    env.setup(
+        "1\talsa_output.pci-0000_00_1f.3.analog-stereo\tPipeWire\ts32le 2ch 48000Hz\tIDLE\n\
+7\tbluez_output.00:00:00:00:00:0A\tPipeWire\tfloat32le 2ch 48000Hz\tRUNNING\n\
+8\tbluez_output.00:00:00:00:00:0B\tPipeWire\tfloat32le 2ch 48000Hz\tRUNNING\n",
+        INPUTS,
+        false,
+    );
+    let actions = env.restart("output");
+    assert!(logged("Restarted the sound playing to the AirPods"));
+    assert_eq!(actions, "suspend-sink 7 1\nsuspend-sink 7 0\n");
+}
+
 /// Nothing to restart: no AirPods output, or nothing playing to it
 fn nothing_playing(env: &Env) {
     env.setup(
@@ -207,6 +222,7 @@ fn audio_route() {
     std::env::set_var("FAKE_PACTL_DIR", &env.dir);
 
     streams(&env);
+    colon_naming(&env);
     nothing_playing(&env);
     output(&env);
     load_fails(&env);
