@@ -83,8 +83,7 @@ impl AutoConnectTimings {
 /// Battery of the AirPods while they are not connected to this computer (on
 /// another device, or idle), with their model and what they do with their
 /// current host; `None` when not seen for a while.
-pub type AutoConnectNearbyCallback =
-    Box<dyn Fn(Option<&ProximityBattery>, Option<&ProximityInfo>)>;
+pub type AutoConnectNearbyCallback = Box<dyn Fn(Option<&ProximityBattery>, Option<&ProximityInfo>)>;
 
 /// Battery of their charging case, from its own adverts, connected here or
 /// not; level -1 when not seen for a while.
@@ -190,7 +189,9 @@ fn try_connect(inner: &Inner, reason: &str) {
     let now = now_us();
     let path = {
         let mut st = inner.state.borrow_mut();
-        if st.last_attempt_us > 0 && now - st.last_attempt_us < inner.timings.cooldown_ms as i64 * 1000 {
+        if st.last_attempt_us > 0
+            && now - st.last_attempt_us < inner.timings.cooldown_ms as i64 * 1000
+        {
             return;
         }
         st.last_attempt_us = now;
@@ -206,7 +207,11 @@ fn try_connect(inner: &Inner, reason: &str) {
 }
 
 fn in_use(inner: &Inner) -> bool {
-    inner.in_use_callback.borrow().as_ref().is_some_and(|cb| cb())
+    inner
+        .in_use_callback
+        .borrow()
+        .as_ref()
+        .is_some_and(|cb| cb())
 }
 
 fn case_wanted_st(st: &State) -> bool {
@@ -232,7 +237,11 @@ fn case_fresh(inner: &Inner) -> bool {
 fn maybe_stop_scan(inner: &Inner, pods_seen: bool) {
     let (pending, connected, case_burst_active) = {
         let st = inner.state.borrow();
-        (st.playback_pending, st.airpods_connected, st.case_burst_active)
+        (
+            st.playback_pending,
+            st.airpods_connected,
+            st.case_burst_active,
+        )
     };
     if !pending && (pods_seen || connected) && (case_fresh(inner) || !case_burst_active) {
         scanner_stop(inner);
@@ -344,7 +353,10 @@ fn on_ble_advert(inner: &Rc<Inner>, _address: &str, data: &[u8]) {
             st.prev_in_ear_known = true;
         }
         st.pods_seen_us = now;
-        (st.prev_in_ear_known && !st.prev_in_ear && info.in_ear, st.enabled)
+        (
+            st.prev_in_ear_known && !st.prev_in_ear && info.in_ear,
+            st.enabled,
+        )
     };
 
     /* React to the pods being put in, not to them being in: after a manual
@@ -352,9 +364,20 @@ fn on_ble_advert(inner: &Rc<Inner>, _address: &str, data: &[u8]) {
      * the computer in use, as explicit a choice as starting playback here. */
     if enabled && put_in {
         let here = in_use(inner);
-        let trigger = if here { AutoConnectTrigger::Playback } else { AutoConnectTrigger::Ears };
+        let trigger = if here {
+            AutoConnectTrigger::Playback
+        } else {
+            AutoConnectTrigger::Ears
+        };
         if autoconnect_allowed(&info, trigger) {
-            try_connect(inner, if here { "AirPods put in, computer in use" } else { "AirPods put in" });
+            try_connect(
+                inner,
+                if here {
+                    "AirPods put in, computer in use"
+                } else {
+                    "AirPods put in"
+                },
+            );
         } else {
             info!(
                 "{}",
@@ -453,7 +476,11 @@ fn scan_cycle_cb(inner: &Rc<Inner>) {
     let fresh = case_fresh(inner);
     let (case_burst, connected, pods_burst_us) = {
         let st = inner.state.borrow();
-        let retry_ms = if st.case_missed { t.case_absent_retry_ms() } else { t.case_refresh_ms as i64 };
+        let retry_ms = if st.case_missed {
+            t.case_absent_retry_ms()
+        } else {
+            t.case_refresh_ms as i64
+        };
         let case_burst = case_wanted_st(&st)
             && !fresh
             && (st.case_burst_us == 0 || now - st.case_burst_us >= retry_ms * 1000);
@@ -487,12 +514,19 @@ fn scan_cycle_cb(inner: &Rc<Inner>) {
         id.remove();
     }
     let weak = Rc::downgrade(inner);
-    let id = add_timeout(if case_burst { t.case_burst_ms() } else { t.scan_burst_ms }, move || {
-        if let Some(inner) = weak.upgrade() {
-            burst_end_cb(&inner);
-        }
-        ControlFlow::Break
-    });
+    let id = add_timeout(
+        if case_burst {
+            t.case_burst_ms()
+        } else {
+            t.scan_burst_ms
+        },
+        move || {
+            if let Some(inner) = weak.upgrade() {
+                burst_end_cb(&inner);
+            }
+            ControlFlow::Break
+        },
+    );
     inner.state.borrow_mut().burst_timer = Some(id);
 }
 
@@ -502,7 +536,11 @@ fn new_scanner(inner: &Rc<Inner>) -> Option<BleScanner> {
     let advert_ref: Weak<Inner> = Rc::downgrade(inner);
     BleScanner::new(
         &adapter_path,
-        move |address, data| filter_ref.upgrade().is_some_and(|i| ble_address_is_ours(&i, address, data)),
+        move |address, data| {
+            filter_ref
+                .upgrade()
+                .is_some_and(|i| ble_address_is_ours(&i, address, data))
+        },
         move |address, data| {
             if let Some(inner) = advert_ref.upgrade() {
                 on_ble_advert(&inner, address, data);
@@ -531,12 +569,14 @@ fn update(inner: &Rc<Inner>) {
         info!("Watching for the AirPods nearby");
         scan_cycle_cb(inner);
         let weak = Rc::downgrade(inner);
-        let id = add_timeout(inner.timings.in_use_scan_interval_ms, move || match weak.upgrade() {
-            Some(inner) => {
-                scan_cycle_cb(&inner);
-                ControlFlow::Continue
+        let id = add_timeout(inner.timings.in_use_scan_interval_ms, move || {
+            match weak.upgrade() {
+                Some(inner) => {
+                    scan_cycle_cb(&inner);
+                    ControlFlow::Continue
+                }
+                None => ControlFlow::Break,
             }
-            None => ControlFlow::Break,
         });
         inner.state.borrow_mut().scan_timer = Some(id);
     } else if !wanted && has_timer {
@@ -570,7 +610,11 @@ fn set_model(inner: &Rc<Inner>, model: u16) {
     if model == inner.state.borrow().model {
         return;
     }
-    info!("AirPods model: 0x{:04x} ({})", model, AirPodsModel::from_u16(model).to_str());
+    info!(
+        "AirPods model: 0x{:04x} ({})",
+        model,
+        AirPodsModel::from_u16(model).to_str()
+    );
     inner.state.borrow_mut().model = model;
     /* A case address may have been rejected for the previous model */
     scanner_reset_filter(inner);
@@ -580,9 +624,13 @@ fn set_model(inner: &Rc<Inner>, model: u16) {
 impl Drop for Inner {
     fn drop(&mut self) {
         let st = self.state.get_mut();
-        for id in [st.scan_timer.take(), st.burst_timer.take(), st.playback_window.take()]
-            .into_iter()
-            .flatten()
+        for id in [
+            st.scan_timer.take(),
+            st.burst_timer.take(),
+            st.playback_window.take(),
+        ]
+        .into_iter()
+        .flatten()
         {
             id.remove();
         }
@@ -597,7 +645,12 @@ impl AutoConnect {
         nearby_callback: Option<AutoConnectNearbyCallback>,
         case_callback: Option<AutoConnectCaseCallback>,
     ) -> Self {
-        Self::with_timings(enabled, nearby_callback, case_callback, AutoConnectTimings::default())
+        Self::with_timings(
+            enabled,
+            nearby_callback,
+            case_callback,
+            AutoConnectTimings::default(),
+        )
     }
 
     /// `new` with other delays (tests)

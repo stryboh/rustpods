@@ -61,7 +61,11 @@ fn fixture_setup() -> Fixture {
         },
         COOL_OFF_MS,
     );
-    Fixture { sp, d, _serial: serial }
+    Fixture {
+        sp,
+        d,
+        _serial: serial,
+    }
 }
 
 fn status(f: &Fixture, state: u8, confidence: u8, rewind: i32) {

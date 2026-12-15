@@ -64,14 +64,19 @@ fn manufacturer_data(data: &[u8]) -> Variant {
     let bytes = Variant::array_from_fixed_array(data);
     Variant::array_from_iter_with_type(
         VariantTy::new("{qv}").unwrap(),
-        [Variant::from_dict_entry(&APPLE_COMPANY_ID.to_variant(), &bytes.to_variant())],
+        [Variant::from_dict_entry(
+            &APPLE_COMPANY_ID.to_variant(),
+            &bytes.to_variant(),
+        )],
     )
 }
 
 /// The last 16 bytes: the battery, encrypted when `battery` is given
 fn advert_with_battery(status: u8, connection_state: u8, battery: Option<&[u8; 16]>) -> Variant {
     let mut data = [0u8; 27];
-    data[..11].copy_from_slice(&[0x07, 0x19, 0x01, 0x24, 0x20, 0x00, 0x43, 0x8f, 0x11, 0x00, 0x00]);
+    data[..11].copy_from_slice(&[
+        0x07, 0x19, 0x01, 0x24, 0x20, 0x00, 0x43, 0x8f, 0x11, 0x00, 0x00,
+    ]);
     data[5] = status;
     data[10] = connection_state;
     if let Some(battery) = battery {
@@ -88,7 +93,16 @@ fn advert(status: u8, connection_state: u8) -> Variant {
 /// The case's own advert (layout of test_ble_proximity.c), at `level` %
 fn case_advert(key: &[u8; 16], level: u8, charging: bool) -> Variant {
     let mut plain = [0u8; 16];
-    plain[..8].copy_from_slice(&[0x10, 0x20, 0x0E, (if charging { 0x80 } else { 0 }) | level, 0xFF, 0xFF, 0x50, 0x01]);
+    plain[..8].copy_from_slice(&[
+        0x10,
+        0x20,
+        0x0E,
+        (if charging { 0x80 } else { 0 }) | level,
+        0xFF,
+        0xFF,
+        0x50,
+        0x01,
+    ]);
     let mut data = [0u8; 23];
     data[..7].copy_from_slice(&[0x12, 0x02, 0x64, 0x00, 0x07, 0x11, 0x06]);
     data[7..].copy_from_slice(&aes128_encrypt_block(key, &plain));
@@ -116,7 +130,12 @@ fn rpa_path() -> String {
 }
 
 fn send_advert(status: u8, connection_state: u8) {
-    fake_bluez::set(&rpa_path(), "ManufacturerData", advert(status, connection_state), true);
+    fake_bluez::set(
+        &rpa_path(),
+        "ManufacturerData",
+        advert(status, connection_state),
+        true,
+    );
     fake_bluez::run(20);
 }
 
@@ -130,29 +149,33 @@ fn autoconnect_ready_seen(enabled: bool, seen: Option<&Rc<RefCell<Seen>>>) -> Au
     for i in 0..16 {
         irk[i] = IRK_MSB[15 - i];
     }
-    let (nearby, case): (Option<rustpods::autoconnect::AutoConnectNearbyCallback>, Option<rustpods::autoconnect::AutoConnectCaseCallback>) =
-        match seen {
-            Some(seen) => {
-                let (s1, s2) = (seen.clone(), seen.clone());
-                (
-                    Some(Box::new(move |battery: Option<&ProximityBattery>, _info| {
+    let (nearby, case): (
+        Option<rustpods::autoconnect::AutoConnectNearbyCallback>,
+        Option<rustpods::autoconnect::AutoConnectCaseCallback>,
+    ) = match seen {
+        Some(seen) => {
+            let (s1, s2) = (seen.clone(), seen.clone());
+            (
+                Some(Box::new(
+                    move |battery: Option<&ProximityBattery>, _info| {
                         let mut seen = s1.borrow_mut();
                         seen.nearby_calls += 1;
                         seen.nearby_gone = battery.is_none();
                         if let Some(b) = battery {
                             seen.battery = *b;
                         }
-                    })),
-                    Some(Box::new(move |level, charging| {
-                        let mut seen = s2.borrow_mut();
-                        seen.case_calls += 1;
-                        seen.case_level = level;
-                        seen.case_charging = charging;
-                    })),
-                )
-            }
-            None => (None, None),
-        };
+                    },
+                )),
+                Some(Box::new(move |level, charging| {
+                    let mut seen = s2.borrow_mut();
+                    seen.case_calls += 1;
+                    seen.case_level = level;
+                    seen.case_charging = charging;
+                })),
+            )
+        }
+        None => (None, None),
+    };
     let ac = AutoConnect::with_timings(enabled, nearby, case, TIMINGS);
     ac.set_irk(AIRPODS, &irk);
     ac.start();
@@ -199,11 +222,28 @@ fn test_scan_ends_early() {
  * until it reads open */
 fn test_scan_waits_for_lid() {
     let mut data = [0u8; 27];
-    data[..11].copy_from_slice(&[0x07, 0x19, 0x01, 0x24, 0x20, STATUS_IN_CASE, 0x43, 0x8f, 0x19, 0x00, 0x00]);
+    data[..11].copy_from_slice(&[
+        0x07,
+        0x19,
+        0x01,
+        0x24,
+        0x20,
+        STATUS_IN_CASE,
+        0x43,
+        0x8f,
+        0x19,
+        0x00,
+        0x00,
+    ]);
     let start = glib::monotonic_time();
     let _ac = autoconnect_ready(true);
 
-    fake_bluez::set(&rpa_path(), "ManufacturerData", manufacturer_data(&data), true);
+    fake_bluez::set(
+        &rpa_path(),
+        "ManufacturerData",
+        manufacturer_data(&data),
+        true,
+    );
     fake_bluez::run(SCAN_BURST / 2);
     /* On a slow machine, the scan may be over by itself */
     let stops = fake_bluez::calls("StopDiscovery");
@@ -211,7 +251,12 @@ fn test_scan_waits_for_lid() {
         assert_eq!(stops, 0);
     }
     data[8] = 0x12;
-    fake_bluez::set(&rpa_path(), "ManufacturerData", manufacturer_data(&data), true);
+    fake_bluez::set(
+        &rpa_path(),
+        "ManufacturerData",
+        manufacturer_data(&data),
+        true,
+    );
     assert_eq!(fake_bluez::wait_calls("StopDiscovery", 1), 1);
 }
 
@@ -219,7 +264,10 @@ fn test_scan_waits_for_lid() {
  * looked at: one advert per scan */
 fn wait_next_scan() {
     let starts = fake_bluez::calls("StartDiscovery");
-    assert_eq!(fake_bluez::wait_calls("StartDiscovery", starts + 1), starts + 1);
+    assert_eq!(
+        fake_bluez::wait_calls("StartDiscovery", starts + 1),
+        starts + 1
+    );
 }
 
 /* Put in the ears while free: connected, then not again too soon */
@@ -442,13 +490,26 @@ fn test_case() {
     /* The key makes the case worth a scan */
     let starts = fake_bluez::calls("StartDiscovery");
     ac.set_enc(AIRPODS, &ENC_KEY);
-    assert_eq!(fake_bluez::wait_calls("StartDiscovery", starts + 1), starts + 1);
+    assert_eq!(
+        fake_bluez::wait_calls("StartDiscovery", starts + 1),
+        starts + 1
+    );
 
-    fake_bluez::set(&other_path, "ManufacturerData", case_advert(&other_key, 30, false), true);
+    fake_bluez::set(
+        &other_path,
+        "ManufacturerData",
+        case_advert(&other_key, 30, false),
+        true,
+    );
     fake_bluez::run(30);
     assert_eq!(seen.borrow().case_calls, 0);
 
-    fake_bluez::set(&case_path, "ManufacturerData", case_advert(&ENC_KEY, 49, true), true);
+    fake_bluez::set(
+        &case_path,
+        "ManufacturerData",
+        case_advert(&ENC_KEY, 49, true),
+        true,
+    );
     wait_for(|| seen.borrow().case_calls >= 1);
     {
         let s = seen.borrow();
@@ -498,7 +559,12 @@ fn test_storm() {
     let (mut enabled, mut connected) = (true, false);
     let mut last_connect: i64 = 0;
     let mut connects = 0;
-    let states = [PROXIMITY_CONN_DISCONNECTED, PROXIMITY_CONN_IDLE, PROXIMITY_CONN_MUSIC, PROXIMITY_CONN_CALL];
+    let states = [
+        PROXIMITY_CONN_DISCONNECTED,
+        PROXIMITY_CONN_IDLE,
+        PROXIMITY_CONN_MUSIC,
+        PROXIMITY_CONN_CALL,
+    ];
 
     for i in 1..=300 {
         /* Weighted so that adverts often come while a scan is running */
@@ -513,7 +579,11 @@ fn test_storm() {
                 ac.set_airpods_connected(connected, Some(FAKE_ADAPTER_PATH));
             }
             _ => {
-                let status = if rand.bit() { STATUS_IN_EAR } else { STATUS_IN_CASE };
+                let status = if rand.bit() {
+                    STATUS_IN_EAR
+                } else {
+                    STATUS_IN_CASE
+                };
                 send_advert(status, states[rand.range(0, states.len() as u64) as usize]);
             }
         }

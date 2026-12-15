@@ -138,19 +138,57 @@ pub const AAP_PKT_HANDSHAKE: [u8; AAP_HANDSHAKE_SIZE] = [
 pub const AAP_PKT_REQUEST_NOTIFICATIONS: [u8; AAP_REQUEST_NOTIF_SIZE] =
     [0x04, 0x00, 0x04, 0x00, 0x0F, 0x00, 0xFF, 0xFF, 0xFF, 0xFF];
 
-pub const AAP_PKT_SET_FEATURES: [u8; AAP_SET_FEATURES_SIZE] =
-    [0x04, 0x00, 0x04, 0x00, 0x4D, 0x00, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
-
-pub const AAP_PKT_REQUEST_PROXIMITY_KEYS: [u8; AAP_PROXIMITY_KEYS_REQ_SIZE] =
-    [0x04, 0x00, 0x04, 0x00, AAP_OPCODE_PROXIMITY_KEYS_REQ, 0x00, 0x05, 0x00];
-
-pub const AAP_PKT_MIC_START: [u8; AAP_MIC_START_SIZE] = [
-    0x04, 0x00, 0x04, 0x00, AAP_OPCODE_MIC_STREAM, 0x00, 0x00, 0x00, 0x09, 0x00, 0x00, 0x01, 0x82,
-    0x00, 0x00, 0x00, 0x04, 0x96, 0x00,
+pub const AAP_PKT_SET_FEATURES: [u8; AAP_SET_FEATURES_SIZE] = [
+    0x04, 0x00, 0x04, 0x00, 0x4D, 0x00, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 ];
 
-pub const AAP_PKT_MIC_STOP: [u8; AAP_MIC_STOP_SIZE] =
-    [0x04, 0x00, 0x04, 0x00, AAP_OPCODE_MIC_STREAM, 0x00, 0x00, 0x00, 0x02, 0x00, 0x03, 0x01];
+pub const AAP_PKT_REQUEST_PROXIMITY_KEYS: [u8; AAP_PROXIMITY_KEYS_REQ_SIZE] = [
+    0x04,
+    0x00,
+    0x04,
+    0x00,
+    AAP_OPCODE_PROXIMITY_KEYS_REQ,
+    0x00,
+    0x05,
+    0x00,
+];
+
+pub const AAP_PKT_MIC_START: [u8; AAP_MIC_START_SIZE] = [
+    0x04,
+    0x00,
+    0x04,
+    0x00,
+    AAP_OPCODE_MIC_STREAM,
+    0x00,
+    0x00,
+    0x00,
+    0x09,
+    0x00,
+    0x00,
+    0x01,
+    0x82,
+    0x00,
+    0x00,
+    0x00,
+    0x04,
+    0x96,
+    0x00,
+];
+
+pub const AAP_PKT_MIC_STOP: [u8; AAP_MIC_STOP_SIZE] = [
+    0x04,
+    0x00,
+    0x04,
+    0x00,
+    AAP_OPCODE_MIC_STREAM,
+    0x00,
+    0x00,
+    0x00,
+    0x02,
+    0x00,
+    0x03,
+    0x01,
+];
 
 const MIC_AUDIO_HEADER_SIZE: usize = 22;
 /// Timestamp (4), length (1)
@@ -366,7 +404,10 @@ impl AapPacket<'_> {
 }
 
 /// Next AAC-ELD frame of a microphone audio packet; see [`AapMicAudio::next_frame`]
-pub fn aap_mic_audio_next_frame<'a>(audio: &AapMicAudio<'a>, offset: &mut usize) -> Option<&'a [u8]> {
+pub fn aap_mic_audio_next_frame<'a>(
+    audio: &AapMicAudio<'a>,
+    offset: &mut usize,
+) -> Option<&'a [u8]> {
     let frames = audio.frames;
     if *offset + MIC_FRAME_HEADER_SIZE > frames.len() {
         return None;
@@ -461,7 +502,9 @@ pub fn aap_parse_battery(data: &[u8]) -> Result<AapBatteryData, AapParseError> {
         }
 
         // The primary pod is listed first
-        if !battery.primary_known && (component == AAP_BATTERY_LEFT || component == AAP_BATTERY_RIGHT) {
+        if !battery.primary_known
+            && (component == AAP_BATTERY_LEFT || component == AAP_BATTERY_RIGHT)
+        {
             battery.primary_known = true;
             battery.primary_left = component == AAP_BATTERY_LEFT;
         }
@@ -552,7 +595,11 @@ fn aap_parse_metadata(data: &[u8]) -> Result<AapMetadata, AapParseError> {
         pos += 1;
     }
     let manufacturer = read_cstr(data, &mut pos, 31);
-    Ok(AapMetadata { device_name, model_number, manufacturer })
+    Ok(AapMetadata {
+        device_name,
+        model_number,
+        manufacturer,
+    })
 }
 
 /// 04 00 04 00 31 00 [count] then per key: [type] 00 [length] 00 [key]
@@ -598,7 +645,10 @@ fn aap_parse_sleep_detection(data: &[u8]) -> Result<AapSleepDetection, AapParseE
     if payload < 1 || len < 8 + payload {
         return Err(AapParseError::Incomplete);
     }
-    let mut sleep = AapSleepDetection { msg_type: data[8], ..Default::default() };
+    let mut sleep = AapSleepDetection {
+        msg_type: data[8],
+        ..Default::default()
+    };
     if sleep.msg_type != AAP_SLEEP_MSG_STATUS {
         return Ok(sleep);
     }
@@ -612,7 +662,10 @@ fn aap_parse_sleep_detection(data: &[u8]) -> Result<AapSleepDetection, AapParseE
 }
 
 fn format_address(b: [u8; 6]) -> String {
-    format!("{:02X}:{:02X}:{:02X}:{:02X}:{:02X}:{:02X}", b[0], b[1], b[2], b[3], b[4], b[5])
+    format!(
+        "{:02X}:{:02X}:{:02X}:{:02X}:{:02X}:{:02X}",
+        b[0], b[1], b[2], b[3], b[4], b[5]
+    )
 }
 
 /// 04 00 04 00 0E 00 [address, least significant byte first] [type]; all
@@ -632,7 +685,10 @@ fn aap_parse_audio_source(data: &[u8]) -> Result<AapAudioSource, AapParseError> 
     } else {
         String::new()
     };
-    Ok(AapAudioSource { address, source_type })
+    Ok(AapAudioSource {
+        address,
+        source_type,
+    })
 }
 
 /// 04 00 04 00 2E 00 01 [state] [count] ([address] [status] [flags])...
@@ -682,7 +738,10 @@ fn parse_control_packet(data: &[u8]) -> AapParseResult<'static> {
         AAP_CTRL_ADAPTIVE_LEVEL => Ok(AapPacket::AdaptiveLevel(data[7].min(100) as i32)),
         _ => {
             // Other settings: keep the raw value, missing bytes read as zero
-            let mut setting = AapControlSetting { id: ctrl_id, value: [0; 4] };
+            let mut setting = AapControlSetting {
+                id: ctrl_id,
+                value: [0; 4],
+            };
             for i in 0..4 {
                 if 7 + i < len {
                     setting.value[i] = data[7 + i];
@@ -720,17 +779,23 @@ pub fn aap_parse_packet(data: &[u8]) -> AapParseResult<'_> {
             }
             Ok(AapPacket::StemPress(data[6]))
         }
-        AAP_OPCODE_PROXIMITY_KEYS_RSP => aap_parse_proximity_keys(data).map(AapPacket::ProximityKeys),
+        AAP_OPCODE_PROXIMITY_KEYS_RSP => {
+            aap_parse_proximity_keys(data).map(AapPacket::ProximityKeys)
+        }
         AAP_OPCODE_HOSTS => aap_parse_hosts(data).map(AapPacket::Hosts),
         AAP_OPCODE_AUDIO_SOURCE => aap_parse_audio_source(data).map(AapPacket::AudioSource),
-        AAP_OPCODE_SLEEP_DETECTION => aap_parse_sleep_detection(data).map(AapPacket::SleepDetection),
+        AAP_OPCODE_SLEEP_DETECTION => {
+            aap_parse_sleep_detection(data).map(AapPacket::SleepDetection)
+        }
         AAP_OPCODE_METADATA => aap_parse_metadata(data).map(AapPacket::Metadata),
         AAP_OPCODE_MIC_STREAM => {
             // 04 00 04 00 58 00 01 00 ...: audio; other subtypes not understood
             if len < MIC_AUDIO_HEADER_SIZE || data[6] != 0x01 || data[7] != 0x00 {
                 return Err(AapParseError::UnknownOpcode);
             }
-            Ok(AapPacket::MicAudio(AapMicAudio { frames: &data[MIC_AUDIO_HEADER_SIZE..] }))
+            Ok(AapPacket::MicAudio(AapMicAudio {
+                frames: &data[MIC_AUDIO_HEADER_SIZE..],
+            }))
         }
         _ => Err(AapParseError::UnknownOpcode),
     }
@@ -777,20 +842,67 @@ pub fn aap_build_adaptive_level_cmd(level: i32) -> [u8; AAP_CONTROL_CMD_SIZE] {
 
 /// Build a sleep detection message for the AirPods (threshold or reset)
 pub fn aap_build_sleep_detection_msg(msg_type: u8, value: u8) -> [u8; AAP_SLEEP_MSG_SIZE] {
-    [0x04, 0x00, 0x04, 0x00, AAP_OPCODE_SLEEP_DETECTION, 0x00, 0x02, 0x00, msg_type, value]
+    [
+        0x04,
+        0x00,
+        0x04,
+        0x00,
+        AAP_OPCODE_SLEEP_DETECTION,
+        0x00,
+        0x02,
+        0x00,
+        msg_type,
+        value,
+    ]
 }
 
 /// 04 00 04 00 44 00 04 00 02 00 03 [score]
 pub fn aap_build_smart_routing_score(score: u8) -> [u8; AAP_SMART_ROUTING_SCORE_SIZE] {
-    [0x04, 0x00, 0x04, 0x00, AAP_OPCODE_SMART_ROUTING, 0x00, 0x04, 0x00, 0x02, 0x00, 0x03, score]
+    [
+        0x04,
+        0x00,
+        0x04,
+        0x00,
+        AAP_OPCODE_SMART_ROUTING,
+        0x00,
+        0x04,
+        0x00,
+        0x02,
+        0x00,
+        0x03,
+        score,
+    ]
 }
 
 /// 04 00 04 00 44 00 0E 00 03 00 [state] 01 00 00 [time, LE] 00 00 00 00
-pub fn aap_build_smart_routing_state(state: u8, unix_time: u32) -> [u8; AAP_SMART_ROUTING_STATE_SIZE] {
+pub fn aap_build_smart_routing_state(
+    state: u8,
+    unix_time: u32,
+) -> [u8; AAP_SMART_ROUTING_STATE_SIZE] {
     let t = unix_time.to_le_bytes();
     [
-        0x04, 0x00, 0x04, 0x00, AAP_OPCODE_SMART_ROUTING, 0x00, 0x0E, 0x00, 0x03, 0x00, state, 0x01, 0x00,
-        0x00, t[0], t[1], t[2], t[3], 0x00, 0x00, 0x00, 0x00,
+        0x04,
+        0x00,
+        0x04,
+        0x00,
+        AAP_OPCODE_SMART_ROUTING,
+        0x00,
+        0x0E,
+        0x00,
+        0x03,
+        0x00,
+        state,
+        0x01,
+        0x00,
+        0x00,
+        t[0],
+        t[1],
+        t[2],
+        t[3],
+        0x00,
+        0x00,
+        0x00,
+        0x00,
     ]
 }
 
@@ -819,7 +931,15 @@ pub fn aap_build_priority_list(addresses: &[&str]) -> Option<Vec<u8>> {
     if count == 0 || count > AAP_PRIORITY_LIST_MAX_HOSTS {
         return None;
     }
-    let mut buffer = vec![0x04, 0x00, 0x04, 0x00, AAP_OPCODE_PRIORITY_LIST, 0x00, count as u8];
+    let mut buffer = vec![
+        0x04,
+        0x00,
+        0x04,
+        0x00,
+        AAP_OPCODE_PRIORITY_LIST,
+        0x00,
+        count as u8,
+    ];
     for address in addresses {
         let b = parse_bt_address(address)?;
         buffer.extend(b.iter().rev());

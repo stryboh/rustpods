@@ -10,7 +10,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use log::info;
 
-use crate::aap_protocol::{aap_has_valid_header, AapPacket, AapParseError, AapParseResult, AAP_HEADER_SIZE};
+use crate::aap_protocol::{
+    aap_has_valid_header, AapPacket, AapParseError, AapParseResult, AAP_HEADER_SIZE,
+};
 use crate::airpods_settings::airpods_setting_by_id;
 
 static ENABLED: AtomicBool = AtomicBool::new(false);
@@ -32,7 +34,12 @@ pub fn research_enabled() -> bool {
 pub fn research_format(what: &str, data: &[u8]) -> String {
     let mut hex = String::new();
     for (i, b) in data.iter().enumerate().skip(AAP_HEADER_SIZE) {
-        let _ = write!(hex, "{}{:02X}", if i > AAP_HEADER_SIZE { " " } else { "" }, b);
+        let _ = write!(
+            hex,
+            "{}{:02X}",
+            if i > AAP_HEADER_SIZE { " " } else { "" },
+            b
+        );
     }
     format!("Research: {}: {}", what, hex)
 }
@@ -64,6 +71,9 @@ mod tests {
     #[test]
     fn format_skips_header() {
         let pkt = [0x04, 0x00, 0x04, 0x00, 0x2B, 0x00, 0x01];
-        assert_eq!(research_format("unknown packet", &pkt), "Research: unknown packet: 2B 00 01");
+        assert_eq!(
+            research_format("unknown packet", &pkt),
+            "Research: unknown packet: 2B 00 01"
+        );
     }
 }

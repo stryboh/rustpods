@@ -76,16 +76,16 @@ impl Default for HandoffTimings {
 #[derive(Default)]
 struct State {
     enabled: bool,
-    taken: bool,            // Another device had them since this one
-    here: bool,             // They play from this computer
-    source: Option<String>, // Last one reported
-    taken_us: i64,          // When another device took them
-    call: bool,             // For a call, at some point
-    paused: bool,           // Players paused since
-    keep_id: Option<SourceId>,    // Another device has them: kept?
-    restart_id: Option<SourceId>, // Sound back shortly
-    resume_id: Option<SourceId>,  // Players paused here resume shortly
-    check_id: Option<SourceId>,   // Back after the restart?
+    taken: bool,                   // Another device had them since this one
+    here: bool,                    // They play from this computer
+    source: Option<String>,        // Last one reported
+    taken_us: i64,                 // When another device took them
+    call: bool,                    // For a call, at some point
+    paused: bool,                  // Players paused since
+    keep_id: Option<SourceId>,     // Another device has them: kept?
+    restart_id: Option<SourceId>,  // Sound back shortly
+    resume_id: Option<SourceId>,   // Players paused here resume shortly
+    check_id: Option<SourceId>,    // Back after the restart?
     call_end_id: Option<SourceId>, // Let go during a call: over for good?
     tried_again: bool,
     how: Option<HandoffRestart>, // For the pending restart

@@ -157,8 +157,14 @@ fn test_new_connection() {
     let mut byte = 0u8;
     // SAFETY: fcntl/read on a descriptor owned by read_end
     unsafe {
-        assert_eq!(libc::fcntl(read_end.as_raw_fd(), libc::F_SETFL, libc::O_NONBLOCK), 0);
-        assert_eq!(libc::read(read_end.as_raw_fd(), &mut byte as *mut u8 as *mut _, 1), 0);
+        assert_eq!(
+            libc::fcntl(read_end.as_raw_fd(), libc::F_SETFL, libc::O_NONBLOCK),
+            0
+        );
+        assert_eq!(
+            libc::read(read_end.as_raw_fd(), &mut byte as *mut u8 as *mut _, 1),
+            0
+        );
     }
     drop(ai);
 }

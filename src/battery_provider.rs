@@ -124,7 +124,9 @@ impl Inner {
             adapter_path,
             "org.bluez.BatteryProviderManager1",
             "RegisterBatteryProvider",
-            Some(&Variant::tuple_from_iter([object_path_variant(PROVIDER_ROOT)])),
+            Some(&Variant::tuple_from_iter([object_path_variant(
+                PROVIDER_ROOT,
+            )])),
             None,
             gio::DBusCallFlags::NONE,
             5000,
@@ -158,22 +160,27 @@ impl Inner {
         let registration = self
             .bus
             .register_object(&battery.object_path, &self.battery_info)
-            .method_call(move |_conn, _sender, _path, interface, method, params, invocation| {
-                let Some(bp) = weak.upgrade() else {
-                    invocation.return_dbus_error(
-                        "org.freedesktop.DBus.Error.UnknownObject",
-                        "No such object",
-                    );
-                    return;
-                };
-                bp.battery_property_call(interface, method, &params, invocation);
-            })
+            .method_call(
+                move |_conn, _sender, _path, interface, method, params, invocation| {
+                    let Some(bp) = weak.upgrade() else {
+                        invocation.return_dbus_error(
+                            "org.freedesktop.DBus.Error.UnknownObject",
+                            "No such object",
+                        );
+                        return;
+                    };
+                    bp.battery_property_call(interface, method, &params, invocation);
+                },
+            )
             .build();
         battery.registration = registration.ok();
 
         let interfaces = Variant::array_from_iter_with_type(
             VariantTy::new("{sa{sv}}").unwrap(),
-            [Variant::from_dict_entry(&BATTERY_INTERFACE.to_variant(), &battery.properties())],
+            [Variant::from_dict_entry(
+                &BATTERY_INTERFACE.to_variant(),
+                &battery.properties(),
+            )],
         );
         let params =
             Variant::tuple_from_iter([object_path_variant(&battery.object_path), interfaces]);
@@ -205,8 +212,7 @@ impl Inner {
         }
         let properties = self.battery.borrow().as_ref().map(Battery::properties);
         let Some(properties) = properties else {
-            invocation
-                .return_dbus_error("org.freedesktop.DBus.Error.UnknownObject", "No battery");
+            invocation.return_dbus_error("org.freedesktop.DBus.Error.UnknownObject", "No battery");
             return;
         };
         match method {
@@ -286,7 +292,10 @@ fn on_register_done(
         return;
     };
     bp.registering.set(false);
-    info!("Could not publish the battery to BlueZ: {}", error.message());
+    info!(
+        "Could not publish the battery to BlueZ: {}",
+        error.message()
+    );
 }
 
 /* bluetoothd restarted: it forgot the providers. Its first appearance
@@ -307,7 +316,10 @@ impl BatteryProvider {
         let bus = match gio::bus_get_sync(gio::BusType::System, gio::Cancellable::NONE) {
             Ok(bus) => bus,
             Err(error) => {
-                info!("No system bus, the battery won't show in GNOME: {}", error.message());
+                info!(
+                    "No system bus, the battery won't show in GNOME: {}",
+                    error.message()
+                );
                 return None;
             }
         };
@@ -335,8 +347,11 @@ impl BatteryProvider {
         let weak = Rc::downgrade(&inner);
         let registration = bus
             .register_object(PROVIDER_ROOT, &manager_info)
-            .method_call(move |_conn, _sender, _path, _iface, method, _params, invocation| {
-                match (weak.upgrade(), method) {
+            .method_call(
+                move |_conn, _sender, _path, _iface, method, _params, invocation| match (
+                    weak.upgrade(),
+                    method,
+                ) {
                     (Some(bp), "GetManagedObjects") => {
                         invocation.return_value(Some(&bp.managed_objects()))
                     }
@@ -344,8 +359,8 @@ impl BatteryProvider {
                         "org.freedesktop.DBus.Error.UnknownMethod",
                         "No such method",
                     ),
-                }
-            })
+                },
+            )
             .build();
         *inner.manager_registration.borrow_mut() = registration.ok();
 

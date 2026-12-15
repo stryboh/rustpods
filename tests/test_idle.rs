@@ -35,8 +35,12 @@ struct Answers {
     idle_since_us: u64,
 }
 
-static ANSWERS: Mutex<Answers> =
-    Mutex::new(Answers { mutter_idle: -1, display: None, idle_hint: false, idle_since_us: 0 });
+static ANSWERS: Mutex<Answers> = Mutex::new(Answers {
+    mutter_idle: -1,
+    display: None,
+    idle_hint: false,
+    idle_since_us: 0,
+});
 static NAMES_OWNED: Mutex<i32> = Mutex::new(0);
 static READY: Condvar = Condvar::new();
 
@@ -45,7 +49,12 @@ fn answers() -> Answers {
 }
 
 /* Properties.Get is routed here too (no get_property closure) */
-fn on_method(interface: Option<&str>, method: &str, params: &Variant, invocation: gio::DBusMethodInvocation) {
+fn on_method(
+    interface: Option<&str>,
+    method: &str,
+    params: &Variant,
+    invocation: gio::DBusMethodInvocation,
+) {
     let a = answers();
     if interface == Some("org.freedesktop.DBus.Properties") {
         if a.display.is_none() {
@@ -92,8 +101,14 @@ fn fake_main(address: String, context: glib::MainContext, main_loop: glib::MainL
             let info = gio::DBusNodeInfo::for_xml(FAKE_XML).unwrap();
             let mut registrations = Vec::new();
             for (path, iface) in [
-                ("/org/gnome/Mutter/IdleMonitor/Core", "org.gnome.Mutter.IdleMonitor"),
-                ("/org/freedesktop/login1/user/self", "org.freedesktop.login1.User"),
+                (
+                    "/org/gnome/Mutter/IdleMonitor/Core",
+                    "org.gnome.Mutter.IdleMonitor",
+                ),
+                (
+                    "/org/freedesktop/login1/user/self",
+                    "org.freedesktop.login1.User",
+                ),
                 (SESSION_PATH, "org.freedesktop.login1.Session"),
             ] {
                 let iface = info.lookup_interface(iface).unwrap();
@@ -137,8 +152,12 @@ fn fake_main(address: String, context: glib::MainContext, main_loop: glib::MainL
 }
 
 fn fakes_answer(mutter: i64, session: Option<&'static str>, hint: bool, since: u64) {
-    *ANSWERS.lock().unwrap() =
-        Answers { mutter_idle: mutter, display: session, idle_hint: hint, idle_since_us: since };
+    *ANSWERS.lock().unwrap() = Answers {
+        mutter_idle: mutter,
+        display: session,
+        idle_hint: hint,
+        idle_since_us: since,
+    };
 }
 
 fn test_logind_hint() {

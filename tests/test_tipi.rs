@@ -38,18 +38,28 @@ fn inc(c: &Cell<i32>) {
 }
 
 fn host(address: &str, status: u8, flags: u8) -> AapHost {
-    AapHost { address: address.to_owned(), status, flags }
+    AapHost {
+        address: address.to_owned(),
+        status,
+        flags,
+    }
 }
 
 fn table(my_status: u8, my_flags: u8, phone_status: u8, phone_flags: u8) -> AapHosts {
     AapHosts {
-        hosts: vec![host(PHONE, phone_status, phone_flags), host(ME, my_status, my_flags)],
+        hosts: vec![
+            host(PHONE, phone_status, phone_flags),
+            host(ME, my_status, my_flags),
+        ],
         ..Default::default()
     }
 }
 
 fn alone_table() -> AapHosts {
-    AapHosts { hosts: vec![host(ME, 2, 0x06)], ..Default::default() }
+    AapHosts {
+        hosts: vec![host(ME, 2, 0x06)],
+        ..Default::default()
+    }
 }
 
 fn new_tipi(calls: &Rc<Calls>) -> Tipi {
@@ -153,7 +163,9 @@ fn test_playback() {
     let _s = serial();
     let calls = Rc::new(Calls::default());
     let tipi = new_session(&calls);
-    let plays: [u8; 11] = [0x04, 0x00, 0x04, 0x00, 0x09, 0x00, 0x06, 0x01, 0x00, 0x00, 0x00];
+    let plays: [u8; 11] = [
+        0x04, 0x00, 0x04, 0x00, 0x09, 0x00, 0x06, 0x01, 0x00, 0x00, 0x00,
+    ];
 
     let mut hosts = table(2, 0x05, 2, 0x13);
     tipi.hosts_changed(&hosts, ME);

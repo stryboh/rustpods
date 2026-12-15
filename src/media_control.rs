@@ -499,7 +499,14 @@ impl MediaControl {
     /// call resumed the music here, which took the AirPods from the call.
     pub fn set_elsewhere(&self, elsewhere: bool) {
         if self.inner.elsewhere.replace(elsewhere) != elsewhere {
-            info!("Ear detection: the AirPods play {}", if elsewhere { "from another device, players left alone" } else { "here again" });
+            info!(
+                "Ear detection: the AirPods play {}",
+                if elsewhere {
+                    "from another device, players left alone"
+                } else {
+                    "here again"
+                }
+            );
         }
     }
 

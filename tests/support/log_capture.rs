@@ -29,7 +29,10 @@ impl Log for Capture {
         let message = record.args().to_string();
         eprintln!("[{}] {}: {}", record.level(), record.target(), message);
         {
-            RECORDS.lock().unwrap().push((std::thread::current().id(), record.level(), message));
+            RECORDS
+                .lock()
+                .unwrap()
+                .push((std::thread::current().id(), record.level(), message));
         }
     }
 
@@ -75,7 +78,10 @@ pub fn pattern_match(pattern: &str, text: &str) -> bool {
 /// take/clear, the messages logged at info level and above were exactly these
 /// (level, pattern), in order
 pub fn assert_exactly(expected: &[(Level, &str)]) {
-    let got: Vec<_> = take().into_iter().filter(|(l, _)| *l <= Level::Info).collect();
+    let got: Vec<_> = take()
+        .into_iter()
+        .filter(|(l, _)| *l <= Level::Info)
+        .collect();
     assert_eq!(
         got.len(),
         expected.len(),
@@ -98,11 +104,18 @@ pub fn assert_exactly(expected: &[(Level, &str)]) {
 /// GLib tests abort on any unexpected warning: none since the last take/clear
 /// (and forget the rest)
 pub fn assert_no_warnings() {
-    let warnings: Vec<_> = take().into_iter().filter(|(level, _)| *level <= Level::Warn).collect();
+    let warnings: Vec<_> = take()
+        .into_iter()
+        .filter(|(level, _)| *level <= Level::Warn)
+        .collect();
     assert!(warnings.is_empty(), "unexpected warnings: {:?}", warnings);
 }
 
 /// This thread's records at `level` since the last call.
 pub fn take_level(level: Level) -> Vec<String> {
-    take().into_iter().filter(|(l, _)| *l == level).map(|(_, m)| m).collect()
+    take()
+        .into_iter()
+        .filter(|(l, _)| *l == level)
+        .map(|(_, m)| m)
+        .collect()
 }

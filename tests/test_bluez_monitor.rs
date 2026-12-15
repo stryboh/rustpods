@@ -162,7 +162,11 @@ fn test_battery_removed() {
     /* Unpaired: the device object goes away */
     fake_bluez::remove_interfaces(
         &p.a,
-        &["org.bluez.Battery1", BLUEZ_DEVICE_INTERFACE, "org.freedesktop.DBus.Properties"],
+        &[
+            "org.bluez.Battery1",
+            BLUEZ_DEVICE_INTERFACE,
+            "org.freedesktop.DBus.Properties",
+        ],
     );
     wait_for(&ev, 1, 1);
 }

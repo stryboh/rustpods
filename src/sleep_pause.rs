@@ -104,14 +104,22 @@ impl SleepPause {
     /// Same, with another cool-off period (the tests shorten it)
     pub fn with_cool_off(callbacks: SleepPauseCallbacks, cool_off_ms: u64) -> SleepPause {
         SleepPause {
-            shared: Rc::new(Shared { callbacks, cool_off_ms, state: RefCell::new(State::default()) }),
+            shared: Rc::new(Shared {
+                callbacks,
+                cool_off_ms,
+                state: RefCell::new(State::default()),
+            }),
         }
     }
 
     /// The AirPods reported the setting (on or off)
     pub fn setting_changed(&self, enabled: bool) {
         if enabled {
-            send_msg(&self.shared, AAP_SLEEP_MSG_THRESHOLD, SLEEP_CONFIDENCE_THRESHOLD);
+            send_msg(
+                &self.shared,
+                AAP_SLEEP_MSG_THRESHOLD,
+                SLEEP_CONFIDENCE_THRESHOLD,
+            );
         } else {
             cancel_cool_off(&mut self.shared.state.borrow_mut());
         }
@@ -125,7 +133,11 @@ impl SleepPause {
 
         info!(
             "Sleep detection: {}, confidence {}, rewind {} s",
-            if msg.status == AAP_SLEEP_STATUS_ASLEEP { "asleep" } else { "awake" },
+            if msg.status == AAP_SLEEP_STATUS_ASLEEP {
+                "asleep"
+            } else {
+                "awake"
+            },
             msg.confidence,
             msg.rewind_seconds
         );

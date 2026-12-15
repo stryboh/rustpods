@@ -37,8 +37,8 @@ fn ears(pkt: &[u8]) -> AapEarDetectionData {
 fn test_battery_in_ears() {
     // Both pods in ears, case disconnected (level 0, status 0x04)
     let pkt = [
-        0x04, 0x00, 0x04, 0x00, 0x04, 0x00, 0x03, 0x02, 0x01, 0x0D, 0x02, 0x01, 0x04, 0x01, 0x10, 0x02,
-        0x01, 0x08, 0x01, 0x00, 0x04, 0x01,
+        0x04, 0x00, 0x04, 0x00, 0x04, 0x00, 0x03, 0x02, 0x01, 0x0D, 0x02, 0x01, 0x04, 0x01, 0x10,
+        0x02, 0x01, 0x08, 0x01, 0x00, 0x04, 0x01,
     ];
     assert_eq!(parse(&pkt).packet_type(), AapPacketType::Battery);
     let b = battery(&pkt);
@@ -58,8 +58,8 @@ fn test_battery_in_ears() {
 fn test_battery_in_case() {
     // Pods charging in the case, components in a different order
     let pkt = [
-        0x04, 0x00, 0x04, 0x00, 0x04, 0x00, 0x03, 0x04, 0x01, 0x10, 0x01, 0x01, 0x02, 0x01, 0x0D, 0x01,
-        0x01, 0x08, 0x01, 0x1F, 0x02, 0x01,
+        0x04, 0x00, 0x04, 0x00, 0x04, 0x00, 0x03, 0x04, 0x01, 0x10, 0x01, 0x01, 0x02, 0x01, 0x0D,
+        0x01, 0x01, 0x08, 0x01, 0x1F, 0x02, 0x01,
     ];
     let b = battery(&pkt);
     assert_eq!(b.left_level, 16);
@@ -75,8 +75,8 @@ fn test_battery_in_case() {
 fn test_battery_unknown_level() {
     // Case level 0xFF right after a pod is put back in the case
     let pkt = [
-        0x04, 0x00, 0x04, 0x00, 0x04, 0x00, 0x03, 0x02, 0x01, 0x3D, 0x01, 0x01, 0x04, 0x01, 0x3F, 0x02,
-        0x01, 0x08, 0x01, 0xFF, 0x04, 0x01,
+        0x04, 0x00, 0x04, 0x00, 0x04, 0x00, 0x03, 0x02, 0x01, 0x3D, 0x01, 0x01, 0x04, 0x01, 0x3F,
+        0x02, 0x01, 0x08, 0x01, 0xFF, 0x04, 0x01,
     ];
     let b = battery(&pkt);
     assert_eq!(b.right_level, 61);
@@ -86,8 +86,12 @@ fn test_battery_unknown_level() {
 
 #[test]
 fn test_battery_malformed() {
-    let zero_count = [0x04, 0x00, 0x04, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
-    let truncated = [0x04, 0x00, 0x04, 0x00, 0x04, 0x00, 0x03, 0x02, 0x01, 0x0D, 0x02, 0x01];
+    let zero_count = [
+        0x04, 0x00, 0x04, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    ];
+    let truncated = [
+        0x04, 0x00, 0x04, 0x00, 0x04, 0x00, 0x03, 0x02, 0x01, 0x0D, 0x02, 0x01,
+    ];
     let too_short = [0x04, 0x00, 0x04, 0x00, 0x04, 0x00, 0x01];
 
     assert_eq!(aap_parse_packet(&zero_count), Err(AapParseError::Malformed));
@@ -136,7 +140,9 @@ fn test_noise_control() {
         (0x04, NoiseControlMode::Adaptive),
     ];
     for (byte, mode) in cases {
-        let pkt = [0x04, 0x00, 0x04, 0x00, 0x09, 0x00, 0x0D, byte, 0x00, 0x00, 0x00];
+        let pkt = [
+            0x04, 0x00, 0x04, 0x00, 0x09, 0x00, 0x0D, byte, 0x00, 0x00, 0x00,
+        ];
         assert_eq!(parse(&pkt), AapPacket::NoiseControl(mode));
         assert_eq!(parse(&pkt).packet_type(), AapPacketType::NoiseControl);
     }
@@ -144,8 +150,12 @@ fn test_noise_control() {
 
 #[test]
 fn test_conversational_awareness() {
-    let enabled = [0x04, 0x00, 0x04, 0x00, 0x09, 0x00, 0x28, 0x01, 0x00, 0x00, 0x00];
-    let disabled = [0x04, 0x00, 0x04, 0x00, 0x09, 0x00, 0x28, 0x02, 0x00, 0x00, 0x00];
+    let enabled = [
+        0x04, 0x00, 0x04, 0x00, 0x09, 0x00, 0x28, 0x01, 0x00, 0x00, 0x00,
+    ];
+    let disabled = [
+        0x04, 0x00, 0x04, 0x00, 0x09, 0x00, 0x28, 0x02, 0x00, 0x00, 0x00,
+    ];
 
     assert_eq!(parse(&enabled).packet_type(), AapPacketType::ConvAwareness);
     assert_eq!(parse(&enabled), AapPacket::ConvAwareness(true));
@@ -156,9 +166,15 @@ fn test_conversational_awareness() {
 /// end on an iPhone, captured 2026-09-30)
 #[test]
 fn test_adaptive_level() {
-    let fifty = [0x04, 0x00, 0x04, 0x00, 0x09, 0x00, 0x2E, 0x32, 0x00, 0x00, 0x00];
-    let zero = [0x04, 0x00, 0x04, 0x00, 0x09, 0x00, 0x2E, 0x00, 0x00, 0x00, 0x00];
-    let too_high = [0x04, 0x00, 0x04, 0x00, 0x09, 0x00, 0x2E, 0xC8, 0x00, 0x00, 0x00];
+    let fifty = [
+        0x04, 0x00, 0x04, 0x00, 0x09, 0x00, 0x2E, 0x32, 0x00, 0x00, 0x00,
+    ];
+    let zero = [
+        0x04, 0x00, 0x04, 0x00, 0x09, 0x00, 0x2E, 0x00, 0x00, 0x00, 0x00,
+    ];
+    let too_high = [
+        0x04, 0x00, 0x04, 0x00, 0x09, 0x00, 0x2E, 0xC8, 0x00, 0x00, 0x00,
+    ];
 
     assert_eq!(parse(&fifty).packet_type(), AapPacketType::AdaptiveLevel);
     assert_eq!(parse(&fifty), AapPacket::AdaptiveLevel(50));
@@ -172,7 +188,9 @@ fn test_adaptive_level() {
 fn test_mic_audio() {
     let p = parse(&MIC_FIXTURE_PACKET);
     assert_eq!(p.packet_type(), AapPacketType::MicAudio);
-    let AapPacket::MicAudio(audio) = p else { unreachable!() };
+    let AapPacket::MicAudio(audio) = p else {
+        unreachable!()
+    };
 
     let mut offset = 0;
     for expected in MIC_FIXTURE_FRAME_LEN {
@@ -181,7 +199,9 @@ fn test_mic_audio() {
     }
     assert!(audio.next_frame(&mut offset).is_none());
 
-    let shorter = AapMicAudio { frames: &audio.frames[..audio.frames.len() - 10] };
+    let shorter = AapMicAudio {
+        frames: &audio.frames[..audio.frames.len() - 10],
+    };
     let mut offset = 0;
     let mut frames = 0;
     while shorter.next_frame(&mut offset).is_some() {
@@ -189,7 +209,10 @@ fn test_mic_audio() {
     }
     assert_eq!(frames, MIC_FIXTURE_FRAMES - 1);
 
-    assert_eq!(aap_parse_packet(&AAP_PKT_MIC_STOP), Err(AapParseError::UnknownOpcode));
+    assert_eq!(
+        aap_parse_packet(&AAP_PKT_MIC_STOP),
+        Err(AapParseError::UnknownOpcode)
+    );
 }
 
 /// Stem presses, once reported in place of the AirPods' own action:
@@ -202,16 +225,25 @@ fn test_stem_press() {
     assert_eq!(parse(&doubled).packet_type(), AapPacketType::StemPress);
     assert_eq!(parse(&doubled), AapPacket::StemPress(AAP_STEM_PRESS_DOUBLE));
     assert_eq!(parse(&tripled), AapPacket::StemPress(AAP_STEM_PRESS_TRIPLE));
-    assert_eq!(aap_parse_packet(&doubled[..7]), Err(AapParseError::Incomplete));
+    assert_eq!(
+        aap_parse_packet(&doubled[..7]),
+        Err(AapParseError::Incomplete)
+    );
 }
 
 /// Captured from AirPods Pro 2 USB-C (2026-10-01): asleep at night, then a
 /// false "asleep" while sitting still, then awake
 #[test]
 fn test_sleep_detection() {
-    let night = [0x04, 0x00, 0x04, 0x00, 0x57, 0x00, 0x07, 0x00, 0x02, 0x01, 0x01, 0x27, 0x23, 0x00, 0x41];
-    let still = [0x04, 0x00, 0x04, 0x00, 0x57, 0x00, 0x07, 0x00, 0x02, 0x01, 0x02, 0x5A, 0x5B, 0x0A, 0x41];
-    let awake = [0x04, 0x00, 0x04, 0x00, 0x57, 0x00, 0x07, 0x00, 0x02, 0x02, 0x02, 0x55, 0x56, 0x02, 0x40];
+    let night = [
+        0x04, 0x00, 0x04, 0x00, 0x57, 0x00, 0x07, 0x00, 0x02, 0x01, 0x01, 0x27, 0x23, 0x00, 0x41,
+    ];
+    let still = [
+        0x04, 0x00, 0x04, 0x00, 0x57, 0x00, 0x07, 0x00, 0x02, 0x01, 0x02, 0x5A, 0x5B, 0x0A, 0x41,
+    ];
+    let awake = [
+        0x04, 0x00, 0x04, 0x00, 0x57, 0x00, 0x07, 0x00, 0x02, 0x02, 0x02, 0x55, 0x56, 0x02, 0x40,
+    ];
     let truncated = [0x04, 0x00, 0x04, 0x00, 0x57, 0x00, 0x07, 0x00, 0x02, 0x01];
 
     let sleep = |pkt: &[u8]| match parse(pkt) {
@@ -234,16 +266,23 @@ fn test_sleep_detection() {
 #[test]
 fn test_build_sleep_detection() {
     let threshold = [0x04, 0x00, 0x04, 0x00, 0x57, 0x00, 0x02, 0x00, 0x03, 0x41];
-    assert_eq!(aap_build_sleep_detection_msg(AAP_SLEEP_MSG_THRESHOLD, 65), threshold);
+    assert_eq!(
+        aap_build_sleep_detection_msg(AAP_SLEEP_MSG_THRESHOLD, 65),
+        threshold
+    );
 }
 
 #[test]
 fn test_listening_modes() {
     // Transparency + ANC enabled, Off and Adaptive disabled
-    let pkt = [0x04, 0x00, 0x04, 0x00, 0x09, 0x00, 0x1A, 0x06, 0x00, 0x00, 0x00];
+    let pkt = [
+        0x04, 0x00, 0x04, 0x00, 0x09, 0x00, 0x1A, 0x06, 0x00, 0x00, 0x00,
+    ];
     let p = parse(&pkt);
     assert_eq!(p.packet_type(), AapPacketType::ListeningModes);
-    let AapPacket::ListeningModes(m) = p else { unreachable!() };
+    let AapPacket::ListeningModes(m) = p else {
+        unreachable!()
+    };
     assert!(!m.off_enabled);
     assert!(m.anc_enabled);
     assert!(m.transparency_enabled);
@@ -268,7 +307,9 @@ fn test_control_settings() {
         let pkt = [0x04, 0x00, 0x04, 0x00, 0x09, 0x00, id, v0, v1, 0x00, 0x00];
         let p = parse(&pkt);
         assert_eq!(p.packet_type(), AapPacketType::ControlSetting);
-        let AapPacket::ControlSetting(s) = p else { unreachable!() };
+        let AapPacket::ControlSetting(s) = p else {
+            unreachable!()
+        };
         assert_eq!(s.id, id);
         assert_eq!(s.value[0], v0);
         assert_eq!(s.value[1], v1);
@@ -279,7 +320,9 @@ fn test_control_settings() {
 fn test_control_setting_short() {
     // Value bytes missing from a short packet read as zero
     let pkt = [0x04, 0x00, 0x04, 0x00, 0x09, 0x00, 0x26, 0x02];
-    let AapPacket::ControlSetting(s) = parse(&pkt) else { panic!("not a control setting") };
+    let AapPacket::ControlSetting(s) = parse(&pkt) else {
+        panic!("not a control setting")
+    };
     assert_eq!(s.value[0], 0x02);
     assert_eq!(s.value[1], 0x00);
     assert_eq!(s.value[3], 0x00);
@@ -325,7 +368,9 @@ fn test_proximity_keys() {
 
     let p = parse(&pkt);
     assert_eq!(p.packet_type(), AapPacketType::ProximityKeys);
-    let AapPacket::ProximityKeys(k) = p else { unreachable!() };
+    let AapPacket::ProximityKeys(k) = p else {
+        unreachable!()
+    };
     assert!(k.has_irk);
     assert!(k.has_enc);
     assert_eq!(k.irk[0], 0x00);
@@ -333,7 +378,10 @@ fn test_proximity_keys() {
     assert_eq!(k.enc[15], 0xFF);
 
     // Truncated in the middle of the second key
-    assert_eq!(aap_parse_packet(&pkt[..pkt.len() - 5]), Err(AapParseError::Incomplete));
+    assert_eq!(
+        aap_parse_packet(&pkt[..pkt.len() - 5]),
+        Err(AapParseError::Incomplete)
+    );
 
     let request = [0x04, 0x00, 0x04, 0x00, 0x30, 0x00, 0x05, 0x00];
     assert_eq!(AAP_PKT_REQUEST_PROXIMITY_KEYS, request);
@@ -345,12 +393,16 @@ fn test_proximity_keys() {
 
 #[test]
 fn test_metadata() {
-    let mut pkt = vec![0x04, 0x00, 0x04, 0x00, 0x1D, 0x00, 0x02, 0xDD, 0x00, 0x04, 0x00];
+    let mut pkt = vec![
+        0x04, 0x00, 0x04, 0x00, 0x1D, 0x00, 0x02, 0xDD, 0x00, 0x04, 0x00,
+    ];
     pkt.extend_from_slice(b"CrazyMole\0A3047\0Apple Inc.\0XXXXXXXXXX\0");
 
     let p = parse(&pkt);
     assert_eq!(p.packet_type(), AapPacketType::Metadata);
-    let AapPacket::Metadata(m) = p else { unreachable!() };
+    let AapPacket::Metadata(m) = p else {
+        unreachable!()
+    };
     assert_eq!(m.device_name, "CrazyMole");
     assert_eq!(m.model_number, "A3047");
     assert_eq!(m.manufacturer, "Apple Inc.");
@@ -363,34 +415,52 @@ fn test_metadata() {
 /// Audio source (made-up addresses): address least significant byte first
 #[test]
 fn test_audio_source() {
-    let media = [0x04, 0x00, 0x04, 0x00, 0x0E, 0x00, 0x55, 0x44, 0x33, 0x22, 0x11, 0x00, 0x02];
-    let none = [0x04, 0x00, 0x04, 0x00, 0x0E, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
-    let bad_type = [0x04, 0x00, 0x04, 0x00, 0x0E, 0x00, 0x55, 0x44, 0x33, 0x22, 0x11, 0x00, 0x07];
+    let media = [
+        0x04, 0x00, 0x04, 0x00, 0x0E, 0x00, 0x55, 0x44, 0x33, 0x22, 0x11, 0x00, 0x02,
+    ];
+    let none = [
+        0x04, 0x00, 0x04, 0x00, 0x0E, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    ];
+    let bad_type = [
+        0x04, 0x00, 0x04, 0x00, 0x0E, 0x00, 0x55, 0x44, 0x33, 0x22, 0x11, 0x00, 0x07,
+    ];
 
     let p = parse(&media);
     assert_eq!(p.packet_type(), AapPacketType::AudioSource);
-    let AapPacket::AudioSource(s) = p else { unreachable!() };
+    let AapPacket::AudioSource(s) = p else {
+        unreachable!()
+    };
     assert_eq!(s.source_type, AapAudioSourceType::Media);
     assert_eq!(s.address, "00:11:22:33:44:55");
 
-    let AapPacket::AudioSource(s) = parse(&none) else { unreachable!() };
+    let AapPacket::AudioSource(s) = parse(&none) else {
+        unreachable!()
+    };
     assert_eq!(s.source_type, AapAudioSourceType::None);
     assert_eq!(s.address, "");
 
     assert_eq!(aap_parse_packet(&bad_type), Err(AapParseError::Malformed));
-    assert_eq!(aap_parse_packet(&media[..10]), Err(AapParseError::Incomplete));
+    assert_eq!(
+        aap_parse_packet(&media[..10]),
+        Err(AapParseError::Incomplete)
+    );
 }
 
 /// What a Mac sends on connection (seen in its logs, the time apart)
 #[test]
 fn test_smart_routing() {
-    let expected_score = [0x04, 0x00, 0x04, 0x00, 0x44, 0x00, 0x04, 0x00, 0x02, 0x00, 0x03, 0x07];
+    let expected_score = [
+        0x04, 0x00, 0x04, 0x00, 0x44, 0x00, 0x04, 0x00, 0x02, 0x00, 0x03, 0x07,
+    ];
     let expected_state = [
-        0x04, 0x00, 0x04, 0x00, 0x44, 0x00, 0x0E, 0x00, 0x03, 0x00, 0x00, 0x01, 0x00, 0x00, 0x23, 0xB1,
-        0xC6, 0x6A, 0x00, 0x00, 0x00, 0x00,
+        0x04, 0x00, 0x04, 0x00, 0x44, 0x00, 0x0E, 0x00, 0x03, 0x00, 0x00, 0x01, 0x00, 0x00, 0x23,
+        0xB1, 0xC6, 0x6A, 0x00, 0x00, 0x00, 0x00,
     ];
     assert_eq!(aap_build_smart_routing_score(0x07), expected_score);
-    assert_eq!(aap_build_smart_routing_state(0x00, 0x6AC6B123), expected_state);
+    assert_eq!(
+        aap_build_smart_routing_state(0x00, 0x6AC6B123),
+        expected_state
+    );
 }
 
 /// The device playing first; addresses sent reversed (made-up ones)
@@ -398,31 +468,46 @@ fn test_smart_routing() {
 fn test_priority_list() {
     let addresses = ["11:22:33:44:55:66", "aa:bb:cc:dd:ee:01"];
     let expected = [
-        0x04, 0x00, 0x04, 0x00, 0x14, 0x00, 0x02, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11, 0x01, 0xEE, 0xDD,
-        0xCC, 0xBB, 0xAA,
+        0x04, 0x00, 0x04, 0x00, 0x14, 0x00, 0x02, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11, 0x01, 0xEE,
+        0xDD, 0xCC, 0xBB, 0xAA,
     ];
     let packet = aap_build_priority_list(&addresses).expect("valid list");
     assert_eq!(packet, expected);
     assert!(packet.len() <= AAP_PRIORITY_LIST_MAX_SIZE);
 
-    assert_eq!(aap_build_priority_list(&["11:22:33:44:55", "11:22:33:44:55:66"]), None);
+    assert_eq!(
+        aap_build_priority_list(&["11:22:33:44:55", "11:22:33:44:55:66"]),
+        None
+    );
     assert_eq!(aap_build_priority_list(&["11:22:33:44:55:66x"]), None);
-    assert_eq!(aap_build_priority_list(&[addresses[0], addresses[1], addresses[0]]), None);
+    assert_eq!(
+        aap_build_priority_list(&[addresses[0], addresses[1], addresses[0]]),
+        None
+    );
 }
 
 #[test]
 fn test_unhandled_packets() {
     // Handshake acknowledgement uses a different header
     let handshake_ack = [
-        0x01, 0x00, 0x04, 0x00, 0x00, 0x00, 0x01, 0x00, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        0x00, 0x00,
+        0x01, 0x00, 0x04, 0x00, 0x00, 0x00, 0x01, 0x00, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00,
     ];
     // SET_FEATURES acknowledgement (0x2B) is not parsed
     let features_ack = [0x04, 0x00, 0x04, 0x00, 0x2B, 0x00, 0x01, 0x22, 0x00];
 
-    assert_eq!(aap_parse_packet(&handshake_ack), Err(AapParseError::InvalidHeader));
-    assert_eq!(aap_parse_packet(&features_ack), Err(AapParseError::UnknownOpcode));
-    assert_eq!(aap_parse_packet(&features_ack[..3]), Err(AapParseError::InvalidHeader));
+    assert_eq!(
+        aap_parse_packet(&handshake_ack),
+        Err(AapParseError::InvalidHeader)
+    );
+    assert_eq!(
+        aap_parse_packet(&features_ack),
+        Err(AapParseError::UnknownOpcode)
+    );
+    assert_eq!(
+        aap_parse_packet(&features_ack[..3]),
+        Err(AapParseError::InvalidHeader)
+    );
 }
 
 // ============================================================================
@@ -431,11 +516,18 @@ fn test_unhandled_packets() {
 
 #[test]
 fn test_build_commands() {
-    let anc = [0x04, 0x00, 0x04, 0x00, 0x09, 0x00, 0x0D, 0x02, 0x00, 0x00, 0x00];
-    let modes = [0x04, 0x00, 0x04, 0x00, 0x09, 0x00, 0x1A, 0x06, 0x00, 0x00, 0x00];
+    let anc = [
+        0x04, 0x00, 0x04, 0x00, 0x09, 0x00, 0x0D, 0x02, 0x00, 0x00, 0x00,
+    ];
+    let modes = [
+        0x04, 0x00, 0x04, 0x00, 0x09, 0x00, 0x1A, 0x06, 0x00, 0x00, 0x00,
+    ];
 
     assert_eq!(aap_build_noise_control_cmd(NoiseControlMode::Anc), anc);
-    assert_eq!(aap_build_listening_modes_cmd(AAP_LISTENING_MODE_ANC | AAP_LISTENING_MODE_TRANSPARENCY), modes);
+    assert_eq!(
+        aap_build_listening_modes_cmd(AAP_LISTENING_MODE_ANC | AAP_LISTENING_MODE_TRANSPARENCY),
+        modes
+    );
 
     let buf = aap_build_adaptive_level_cmd(50);
     assert_eq!(buf[6], AAP_CTRL_ADAPTIVE_LEVEL);
@@ -448,8 +540,12 @@ fn test_build_commands() {
 
 #[test]
 fn test_build_control_cmd() {
-    let pv_off = [0x04, 0x00, 0x04, 0x00, 0x09, 0x00, 0x26, 0x02, 0x00, 0x00, 0x00];
-    let calls = [0x04, 0x00, 0x04, 0x00, 0x09, 0x00, 0x24, 0x00, 0x03, 0x00, 0x00];
+    let pv_off = [
+        0x04, 0x00, 0x04, 0x00, 0x09, 0x00, 0x26, 0x02, 0x00, 0x00, 0x00,
+    ];
+    let calls = [
+        0x04, 0x00, 0x04, 0x00, 0x09, 0x00, 0x24, 0x00, 0x03, 0x00, 0x00,
+    ];
 
     assert_eq!(aap_build_control_cmd(0x26, &[0x02]), pv_off);
     assert_eq!(aap_build_control_cmd(0x24, &[0x00, 0x03]), calls);
@@ -464,7 +560,10 @@ fn test_model_from_number() {
     assert_eq!(AirPodsModel::from_number("A3047"), AirPodsModel::Pro2Usbc);
     assert_eq!(AirPodsModel::from_number("A3048"), AirPodsModel::Pro2Usbc);
     assert_eq!(AirPodsModel::from_number("A3531"), AirPodsModel::AirPods5);
-    assert_eq!(AirPodsModel::from_number("A3439"), AirPodsModel::AirPods5WirelessCharging);
+    assert_eq!(
+        AirPodsModel::from_number("A3439"),
+        AirPodsModel::AirPods5WirelessCharging
+    );
     assert_eq!(AirPodsModel::from_number("A3454"), AirPodsModel::Max2);
     assert_eq!(AirPodsModel::from_number("A9999"), AirPodsModel::Unknown);
     assert_eq!(AirPodsModel::from_number(""), AirPodsModel::Unknown);

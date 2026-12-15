@@ -14,7 +14,14 @@ fn test_lookup() {
     assert_eq!(def.id, 0x1B);
     assert!(std::ptr::eq(airpods_setting_by_id(0x1B).unwrap(), def));
 
-    for key in ["PersonalizedVolume", "SleepDetection", "PressSpeed", "PressHoldDuration", "VolumeSwipe", "VolumeSwipeSpeed"] {
+    for key in [
+        "PersonalizedVolume",
+        "SleepDetection",
+        "PressSpeed",
+        "PressHoldDuration",
+        "VolumeSwipe",
+        "VolumeSwipeSpeed",
+    ] {
         assert!(airpods_setting_by_key(key).is_some(), "{key}");
     }
 

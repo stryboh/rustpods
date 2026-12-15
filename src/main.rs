@@ -24,7 +24,9 @@ use rustpods::audio_route::audio_route_restart;
 use rustpods::autoconnect::AutoConnect;
 use rustpods::battery_provider::BatteryProvider;
 use rustpods::ble_proximity::{ProximityBattery, ProximityInfo};
-use rustpods::bluez_monitor::{bluez_device_connect, bluez_device_path, BluezDeviceInfo, BluezMonitor};
+use rustpods::bluez_monitor::{
+    bluez_device_connect, bluez_device_path, BluezDeviceInfo, BluezMonitor,
+};
 use rustpods::config::{config_load, config_save, EarPortConfig};
 use rustpods::controls::Controls;
 use rustpods::dbus_service::{DbusService, DbusServiceCallbacks, EARPORT_VERSION};
@@ -564,7 +566,10 @@ fn on_link_packet(pkt: &AapPacket<'_>) {
             let (primary_in, secondary_in) = {
                 let st = state();
                 let st = st.borrow();
-                (st.ear_detection.primary_in_ear, st.ear_detection.secondary_in_ear)
+                (
+                    st.ear_detection.primary_in_ear,
+                    st.ear_detection.secondary_in_ear,
+                )
             };
             if let Some(t) = tipi() {
                 t.ear_changed(
@@ -583,7 +588,9 @@ fn on_link_packet(pkt: &AapPacket<'_>) {
              * going in and out leave the players here alone */
             if let Some(m) = media() {
                 let in_call = handoff().is_some_and(|h| h.in_call());
-                m.set_elsewhere(audio_source == Some("other") || (audio_source == Some("none") && in_call));
+                m.set_elsewhere(
+                    audio_source == Some("other") || (audio_source == Some("none") && in_call),
+                );
             }
             if let Some(t) = tipi() {
                 t.source_changed(audio_source);
@@ -670,7 +677,11 @@ fn on_adapter_address_ready(result: Result<glib::Variant, glib::Error>) {
     let Ok(result) = result else {
         return;
     };
-    if let Some(address) = result.child_value(0).as_variant().and_then(|v| v.str().map(str::to_owned)) {
+    if let Some(address) = result
+        .child_value(0)
+        .as_variant()
+        .and_then(|v| v.str().map(str::to_owned))
+    {
         state().borrow_mut().host_address = address;
     }
 }
@@ -722,7 +733,10 @@ fn on_bluez_device_connected(device: &BluezDeviceInfo) {
     app(|a| *a.device_path.borrow_mut() = Some(device.object_path.clone()));
 
     if let Some(l) = link() {
-        l.device_connected(device.address.as_deref().unwrap_or(""), device.name.as_deref().unwrap_or(""));
+        l.device_connected(
+            device.address.as_deref().unwrap_or(""),
+            device.name.as_deref().unwrap_or(""),
+        );
     }
 }
 
@@ -860,7 +874,10 @@ fn connect_airpods() {
 
 fn on_connect_requested(connected: bool, error: Option<&str>) {
     if !connected {
-        info!("Connecting the AirPods on request failed: {}", error.unwrap_or("(null)"));
+        info!(
+            "Connecting the AirPods on request failed: {}",
+            error.unwrap_or("(null)")
+        );
     }
 }
 
@@ -940,7 +957,8 @@ fn on_link_closed(left: bool, timeout: bool) {
      * another microphone. Recording until shortly before counts: BlueZ
      * declares them gone seconds after they stopped answering (6 s seen). */
     let recorded = app(|a| {
-        a.mic_capturing.get() || glib::monotonic_time() - a.mic_capture_end_us.get() < 10 * 1_000_000
+        a.mic_capturing.get()
+            || glib::monotonic_time() - a.mic_capture_end_us.get() < 10 * 1_000_000
     });
     let paused = app(|a| a.hd_mic_pause_id.borrow().is_some());
     if timeout && recorded && hd_mic_present() && config().hd_mic && !paused {
@@ -1095,7 +1113,11 @@ fn run() -> i32 {
     let args: Vec<String> = std::env::args().collect();
     if args.len() > 1 {
         if args[1] == "--version" {
-            println!("rustpods {} (port of earport-daemon {})", env!("CARGO_PKG_VERSION"), EARPORT_VERSION);
+            println!(
+                "rustpods {} (port of earport-daemon {})",
+                env!("CARGO_PKG_VERSION"),
+                EARPORT_VERSION
+            );
             return 0;
         }
         println!(
@@ -1107,7 +1129,11 @@ fn run() -> i32 {
     }
 
     init_logging();
-    info!("rustpods {} (EarPort Daemon {}) starting...", env!("CARGO_PKG_VERSION"), EARPORT_VERSION);
+    info!(
+        "rustpods {} (EarPort Daemon {}) starting...",
+        env!("CARGO_PKG_VERSION"),
+        EARPORT_VERSION
+    );
 
     /* Load configuration */
     let cfg = config_load();
@@ -1169,7 +1195,10 @@ fn run() -> i32 {
             /* Load ear pause mode from config */
             state().borrow_mut().ear_pause_mode = cfg.ear_pause_mode;
             m.set_ear_pause_mode(EarPauseMode::from_i32(cfg.ear_pause_mode));
-            info!("Media control enabled (ear_pause_mode={})", cfg.ear_pause_mode);
+            info!(
+                "Media control enabled (ear_pause_mode={})",
+                cfg.ear_pause_mode
+            );
             m.set_playback_started_callback(Some(Box::new(on_playback_started)));
             m.set_paused_for_sleep_callback(Some(Box::new(on_paused_for_sleep)));
         }

@@ -18,7 +18,9 @@ use std::path::{Path, PathBuf};
 use glib::{KeyFile, KeyFileFlags};
 use log::{info, warn};
 
-use crate::airpods_state::{ListeningModesConfig, AIRPODS_DEFAULT_ADAPTIVE_LEVEL, AIRPODS_DEFAULT_LISTENING_MODES};
+use crate::airpods_state::{
+    ListeningModesConfig, AIRPODS_DEFAULT_ADAPTIVE_LEVEL, AIRPODS_DEFAULT_LISTENING_MODES,
+};
 
 const CONFIG_DIR_NAME: &str = "earport";
 const CONFIG_FILE_NAME: &str = "daemon.conf";
@@ -46,7 +48,9 @@ pub fn set_config_dir_override(dir: Option<PathBuf>) {
 
 /// `$XDG_CONFIG_HOME/earport` (or the override)
 pub fn config_dir() -> PathBuf {
-    let base = DIR_OVERRIDE.with(|d| d.borrow().clone()).unwrap_or_else(glib::user_config_dir);
+    let base = DIR_OVERRIDE
+        .with(|d| d.borrow().clone())
+        .unwrap_or_else(glib::user_config_dir);
     base.join(CONFIG_DIR_NAME)
 }
 
@@ -84,11 +88,15 @@ fn is_noent(error: &glib::Error) -> bool {
 
 fn get_bool(kf: &KeyFile, group: &str, key: &str) -> Option<bool> {
     // C: g_key_file_get_boolean on a bad value returns FALSE
-    kf.has_key(group, key).unwrap_or(false).then(|| kf.boolean(group, key).unwrap_or(false))
+    kf.has_key(group, key)
+        .unwrap_or(false)
+        .then(|| kf.boolean(group, key).unwrap_or(false))
 }
 
 fn get_int(kf: &KeyFile, group: &str, key: &str) -> Option<i32> {
-    kf.has_key(group, key).unwrap_or(false).then(|| kf.integer(group, key).unwrap_or(0))
+    kf.has_key(group, key)
+        .unwrap_or(false)
+        .then(|| kf.integer(group, key).unwrap_or(0))
 }
 
 /// Convert MAC address to group name (replace : with _)
@@ -104,7 +112,11 @@ fn load_for_update(kf: &KeyFile, path: &Path, flags: KeyFileFlags) -> bool {
         Err(e) => {
             let missing = is_noent(&e);
             if !missing {
-                warn!("Not writing {}, it does not load: {}", path.display(), e.message());
+                warn!(
+                    "Not writing {}, it does not load: {}",
+                    path.display(),
+                    e.message()
+                );
             }
             missing
         }
@@ -167,7 +179,10 @@ pub fn config_load() -> EarPortConfig {
         if is_noent(&e) {
             config_save(&config);
         } else {
-            warn!("Failed to load config file, using defaults: {}", e.message());
+            warn!(
+                "Failed to load config file, using defaults: {}",
+                e.message()
+            );
         }
         return config;
     }
@@ -197,7 +212,10 @@ pub fn config_load() -> EarPortConfig {
 
     info!(
         "Config loaded: ear_pause_mode={} auto_connect={} apple_handoff={} hd_mic={}",
-        config.ear_pause_mode, config.auto_connect as i32, config.apple_handoff as i32, config.hd_mic as i32
+        config.ear_pause_mode,
+        config.auto_connect as i32,
+        config.apple_handoff as i32,
+        config.hd_mic as i32
     );
     config
 }
@@ -212,7 +230,11 @@ pub fn config_save(config: &EarPortConfig) -> bool {
     kf.set_boolean(CONFIG_GROUP, "auto_connect", config.auto_connect);
     kf.set_boolean(CONFIG_GROUP, "apple_handoff", config.apple_handoff);
     kf.set_boolean(CONFIG_GROUP, "hd_mic", config.hd_mic);
-    kf.set_boolean(CONFIG_GROUP, "stem_track_controls", config.stem_track_controls);
+    kf.set_boolean(
+        CONFIG_GROUP,
+        "stem_track_controls",
+        config.stem_track_controls,
+    );
     // Hidden options: only kept when set
     if config.stem_mutes_mic {
         kf.set_boolean(CONFIG_GROUP, "stem_mutes_mic", true);
@@ -387,10 +409,22 @@ pub fn config_save_device_profile(device_address: &str, profile: &DeviceProfile)
     let g = group.as_str();
     kf.set_string(g, "display_name", &profile.display_name);
     kf.set_boolean(g, "listening_mode_off", profile.listening_modes.off_enabled);
-    kf.set_boolean(g, "listening_mode_transparency", profile.listening_modes.transparency_enabled);
+    kf.set_boolean(
+        g,
+        "listening_mode_transparency",
+        profile.listening_modes.transparency_enabled,
+    );
     kf.set_boolean(g, "listening_mode_anc", profile.listening_modes.anc_enabled);
-    kf.set_boolean(g, "listening_mode_adaptive", profile.listening_modes.adaptive_enabled);
-    kf.set_boolean(g, "conversational_awareness", profile.conversational_awareness);
+    kf.set_boolean(
+        g,
+        "listening_mode_adaptive",
+        profile.listening_modes.adaptive_enabled,
+    );
+    kf.set_boolean(
+        g,
+        "conversational_awareness",
+        profile.conversational_awareness,
+    );
     kf.set_integer(g, "adaptive_noise_level", profile.adaptive_noise_level);
     kf.set_boolean(g, "has_saved_settings", true);
     kf.set_boolean(g, "listening_modes_set", profile.listening_modes_set);
@@ -422,7 +456,9 @@ pub fn config_load_drain_rate(device_address: &str) -> f64 {
     }
     let group = address_to_group(device_address);
     let kf = KeyFile::new();
-    if kf.load_from_file(devices_config_path(), KeyFileFlags::NONE).is_ok()
+    if kf
+        .load_from_file(devices_config_path(), KeyFileFlags::NONE)
+        .is_ok()
         && kf.has_key(&group, "drain_rate").unwrap_or(false)
     {
         let rate = kf.double(&group, "drain_rate").unwrap_or(0.0);
@@ -533,7 +569,10 @@ pub fn config_save_proximity_enc(device_address: &str, enc: &[u8; PROXIMITY_KEY_
 pub fn config_load_proximity_irk() -> Option<(String, [u8; PROXIMITY_KEY_SIZE])> {
     let kf = KeyFile::new();
     kf.load_from_file(keys_path(), KeyFileFlags::NONE).ok()?;
-    let address = kf.string(KEYS_GENERAL_GROUP, "last_device").ok()?.to_string();
+    let address = kf
+        .string(KEYS_GENERAL_GROUP, "last_device")
+        .ok()?
+        .to_string();
     let hex = kf.string(&address_to_group(&address), "irk").ok()?;
     let irk = hex_to_key(&hex)?;
     Some((address, irk))

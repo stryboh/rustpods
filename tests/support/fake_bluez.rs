@@ -123,13 +123,25 @@ fn shared() -> MutexGuard<'static, Shared> {
 }
 
 fn runtime_connection() -> gio::DBusConnection {
-    RUNTIME.lock().unwrap().as_ref().expect("fake_bluez not started").connection.clone()
+    RUNTIME
+        .lock()
+        .unwrap()
+        .as_ref()
+        .expect("fake_bluez not started")
+        .connection
+        .clone()
 }
 
 /* Runs fn in the fake's thread and waits for it: objects are registered
  * there, so that their calls are answered there */
 fn invoke_sync<R: Send + 'static>(f: impl FnOnce() -> R + Send + 'static) -> R {
-    let context = RUNTIME.lock().unwrap().as_ref().expect("fake_bluez not started").context.clone();
+    let context = RUNTIME
+        .lock()
+        .unwrap()
+        .as_ref()
+        .expect("fake_bluez not started")
+        .context
+        .clone();
     let (tx, rx) = mpsc::channel();
     context.invoke(move || {
         let _ = tx.send(f());
@@ -160,7 +172,11 @@ fn properties_call(
 ) {
     match method {
         "Get" => {
-            let property = parameters.child_value(1).str().unwrap_or_default().to_string();
+            let property = parameters
+                .child_value(1)
+                .str()
+                .unwrap_or_default()
+                .to_string();
             let (value, delay_ms) = {
                 let mut fake = shared();
                 let value = fake
@@ -168,7 +184,8 @@ fn properties_call(
                     .get(object_path)
                     .and_then(|obj| obj.props.get(&property).cloned());
                 /* Only Get passes an error: counted as "Get" */
-                fake.calls.push(("Get".into(), (object_path, property.as_str()).to_variant()));
+                fake.calls
+                    .push(("Get".into(), (object_path, property.as_str()).to_variant()));
                 (value, fake.get_delay_ms)
             };
             if delay_ms > 0 {
@@ -206,13 +223,22 @@ fn managed_objects() -> Variant {
         .iter()
         .map(|(path, obj)| {
             let adapter = path == FAKE_ADAPTER_PATH;
-            let iface = if adapter { ADAPTER_INTERFACE } else { DEVICE_INTERFACE };
+            let iface = if adapter {
+                ADAPTER_INTERFACE
+            } else {
+                DEVICE_INTERFACE
+            };
             let interfaces = Variant::array_from_iter_with_type(
                 VariantTy::new("{sa{sv}}").unwrap(),
-                [Variant::from_dict_entry(&iface.to_variant(), &props_variant(obj))],
+                [Variant::from_dict_entry(
+                    &iface.to_variant(),
+                    &props_variant(obj),
+                )],
             );
             Variant::from_dict_entry(
-                &glib::variant::ObjectPath::try_from(path.clone()).unwrap().to_variant(),
+                &glib::variant::ObjectPath::try_from(path.clone())
+                    .unwrap()
+                    .to_variant(),
                 &interfaces,
             )
         })
@@ -240,7 +266,8 @@ fn method_call(
     }
 
     let mut fake = shared();
-    fake.calls.push((method_name.to_string(), parameters.clone()));
+    fake.calls
+        .push((method_name.to_string(), parameters.clone()));
     let mut error: Option<String> = None;
     let mut remove = false;
     if let Some(failure) = fake.failing.get_mut(method_name) {
@@ -257,11 +284,17 @@ fn method_call(
     let kind = if let Some(kind) = method_name.strip_prefix("Register") {
         Some((kind, true))
     } else {
-        method_name.strip_prefix("Unregister").map(|kind| (kind, false))
+        method_name
+            .strip_prefix("Unregister")
+            .map(|kind| (kind, false))
     };
     if error.is_none() {
         if let Some((kind, register)) = kind {
-            let path = parameters.child_value(0).str().unwrap_or_default().to_string();
+            let path = parameters
+                .child_value(0)
+                .str()
+                .unwrap_or_default()
+                .to_string();
             let key = format!("{} {} {}", kind, sender.unwrap_or("(null)"), path);
             if register {
                 if !fake.registrations.insert(key) {
@@ -288,9 +321,11 @@ fn register_interface(path: &str, interface: &str) -> u32 {
         let registration = side
             .connection
             .register_object(path, &info)
-            .method_call(|_conn, sender, object_path, interface, method, params, invocation| {
-                method_call(sender, object_path, interface, method, params, invocation);
-            })
+            .method_call(
+                |_conn, sender, object_path, interface, method, params, invocation| {
+                    method_call(sender, object_path, interface, method, params, invocation);
+                },
+            )
             .build()
             .expect("fake_bluez: register_object");
         side.next_id += 1;
@@ -361,7 +396,10 @@ pub fn start() {
         props.insert("Address".to_string(), "00:00:00:00:00:01".to_variant());
         fake.objects.insert(
             FAKE_ADAPTER_PATH.to_string(),
-            FakeObject { props, registration_id: None },
+            FakeObject {
+                props,
+                registration_id: None,
+            },
         );
     }
 
@@ -410,8 +448,12 @@ pub fn start() {
         })
         .unwrap();
     let connection = rx.recv().unwrap();
-    *RUNTIME.lock().unwrap() =
-        Some(Runtime { thread: Some(thread), context, main_loop, connection });
+    *RUNTIME.lock().unwrap() = Some(Runtime {
+        thread: Some(thread),
+        context,
+        main_loop,
+        connection,
+    });
 
     let mut fake = shared();
     while !fake.ready {
@@ -421,7 +463,11 @@ pub fn start() {
 
 pub fn stop() {
     reset();
-    let mut runtime = RUNTIME.lock().unwrap().take().expect("fake_bluez not started");
+    let mut runtime = RUNTIME
+        .lock()
+        .unwrap()
+        .take()
+        .expect("fake_bluez not started");
     runtime.main_loop.quit();
     if let Some(thread) = runtime.thread.take() {
         thread.join().unwrap();
@@ -457,7 +503,13 @@ pub fn reset() {
 
 /// A device under hci0, path "/org/bluez/hci0/dev_XX_XX_...". Announced with
 /// InterfacesAdded when `announce`. Returns its path.
-pub fn add_device(address: &str, name: &str, airpods: bool, connected: bool, announce: bool) -> String {
+pub fn add_device(
+    address: &str,
+    name: &str,
+    airpods: bool,
+    connected: bool,
+    announce: bool,
+) -> String {
     let path = format!("{}/dev_{}", FAKE_ADAPTER_PATH, address.replace(':', "_"));
     let mut uuids = vec!["0000110b-0000-1000-8000-00805f9b34fb"];
     if airpods {
@@ -470,9 +522,13 @@ pub fn add_device(address: &str, name: &str, airpods: bool, connected: bool, ann
     props.insert("Paired".to_string(), true.to_variant());
     props.insert("UUIDs".to_string(), uuids.to_variant());
 
-    shared()
-        .objects
-        .insert(path.clone(), FakeObject { props, registration_id: None });
+    shared().objects.insert(
+        path.clone(),
+        FakeObject {
+            props,
+            registration_id: None,
+        },
+    );
     let register_path = path.clone();
     let id = invoke_sync(move || register_interface(&register_path, DEVICE_INTERFACE));
     if let Some(obj) = shared().objects.get_mut(&path) {
@@ -494,23 +550,37 @@ pub fn announce(path: &str) {
     };
     let interfaces = Variant::array_from_iter_with_type(
         VariantTy::new("{sa{sv}}").unwrap(),
-        [Variant::from_dict_entry(&DEVICE_INTERFACE.to_variant(), &props)],
+        [Variant::from_dict_entry(
+            &DEVICE_INTERFACE.to_variant(),
+            &props,
+        )],
     );
     let params = Variant::tuple_from_iter([object_path(path), interfaces]);
     runtime_connection()
-        .emit_signal(None, "/", "org.freedesktop.DBus.ObjectManager", "InterfacesAdded", Some(&params))
+        .emit_signal(
+            None,
+            "/",
+            "org.freedesktop.DBus.ObjectManager",
+            "InterfacesAdded",
+            Some(&params),
+        )
         .unwrap();
 }
 
 fn object_path(path: &str) -> Variant {
-    glib::variant::ObjectPath::try_from(path.to_string()).unwrap().to_variant()
+    glib::variant::ObjectPath::try_from(path.to_string())
+        .unwrap()
+        .to_variant()
 }
 
 /// Sets a Device1 property, with PropertiesChanged when `emit`
 pub fn set(path: &str, property: &str, value: Variant, emit: bool) {
     {
         let mut fake = shared();
-        let obj = fake.objects.get_mut(path).expect("fake_bluez: no such device");
+        let obj = fake
+            .objects
+            .get_mut(path)
+            .expect("fake_bluez: no such device");
         obj.props.insert(property.to_string(), value.clone());
     }
     if emit {
@@ -522,7 +592,13 @@ pub fn set(path: &str, property: &str, value: Variant, emit: bool) {
             Vec::<String>::new().to_variant(),
         ]);
         runtime_connection()
-            .emit_signal(None, path, PROPERTIES_INTERFACE, "PropertiesChanged", Some(&params))
+            .emit_signal(
+                None,
+                path,
+                PROPERTIES_INTERFACE,
+                "PropertiesChanged",
+                Some(&params),
+            )
             .unwrap();
     }
 }
@@ -531,12 +607,21 @@ pub fn set(path: &str, property: &str, value: Variant, emit: bool) {
 pub fn remove_interfaces(path: &str, interfaces: &[&str]) {
     let params = Variant::tuple_from_iter([object_path(path), interfaces.to_variant()]);
     runtime_connection()
-        .emit_signal(None, "/", "org.freedesktop.DBus.ObjectManager", "InterfacesRemoved", Some(&params))
+        .emit_signal(
+            None,
+            "/",
+            "org.freedesktop.DBus.ObjectManager",
+            "InterfacesRemoved",
+            Some(&params),
+        )
         .unwrap();
     if !interfaces.contains(&DEVICE_INTERFACE) {
         return;
     }
-    let id = shared().objects.get(path).and_then(|obj| obj.registration_id);
+    let id = shared()
+        .objects
+        .get(path)
+        .and_then(|obj| obj.registration_id);
     let Some(id) = id else {
         return;
     };
@@ -575,7 +660,13 @@ pub fn wait_calls(method: &str, count: i32) -> i32 {
 pub fn fail_with(method: &str, error: &str, times: i32) {
     let mut fake = shared();
     if times != 0 {
-        fake.failing.insert(method.to_string(), Failure { error: error.to_string(), times });
+        fake.failing.insert(
+            method.to_string(),
+            Failure {
+                error: error.to_string(),
+                times,
+            },
+        );
     } else {
         fake.failing.remove(method);
     }
@@ -590,7 +681,11 @@ pub fn fail(method: &str, fail: bool) {
 /// answers AlreadyExists for the same sender and path, as BlueZ does
 pub fn registered(kind: &str) -> i32 {
     let prefix = format!("{} ", kind);
-    shared().registrations.iter().filter(|key| key.starts_with(&prefix)).count() as i32
+    shared()
+        .registrations
+        .iter()
+        .filter(|key| key.starts_with(&prefix))
+        .count() as i32
 }
 
 /// Waits up to 2 s for exactly `count` of them; returns the number

@@ -388,12 +388,22 @@ impl Device {
             }
 
             AapPacket::NoiseControl(mode) => {
-                info!("Noise control mode: {}", mode.as_str());
-
-                self.state.borrow_mut().set_noise_control(*mode);
-
-                self.dbus.emit_noise_control_changed(*mode);
-                self.emit("NoiseControlMode");
+                /* Not in C: the AirPods repeat their mode every few seconds
+                 * (out of the case, not worn: 122 times in 40 min, one change),
+                 * and each signal was a notification. Only changes go out. */
+                let changed = {
+                    let mut st = self.state.borrow_mut();
+                    let changed = st.noise_control_mode != *mode;
+                    st.set_noise_control(*mode);
+                    changed
+                };
+                if changed {
+                    info!("Noise control mode: {}", mode.as_str());
+                    self.dbus.emit_noise_control_changed(*mode);
+                    self.emit("NoiseControlMode");
+                } else {
+                    debug!("Noise control mode: {} (repeated)", mode.as_str());
+                }
             }
 
             AapPacket::ConvAwareness(enabled) => {

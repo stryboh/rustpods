@@ -77,7 +77,11 @@ pub(crate) fn variant_lookup(dict: &Variant, key: &str) -> Option<Variant> {
     for entry in dict.iter() {
         if entry.n_children() == 2 && entry.child_value(0).str() == Some(key) {
             let value = entry.child_value(1);
-            return Some(if value.is_type(glib::VariantTy::VARIANT) { value.as_variant().unwrap() } else { value });
+            return Some(if value.is_type(glib::VariantTy::VARIANT) {
+                value.as_variant().unwrap()
+            } else {
+                value
+            });
         }
     }
     None
@@ -153,7 +157,9 @@ fn device_is_airpods(connection: &gio::DBusConnection, object_path: &str) -> boo
 
     let variant = result.child_value(0).as_variant().unwrap();
     if let Some(uuids) = variant.get::<Vec<String>>() {
-        return uuids.iter().any(|uuid| uuid.eq_ignore_ascii_case(AIRPODS_UUID));
+        return uuids
+            .iter()
+            .any(|uuid| uuid.eq_ignore_ascii_case(AIRPODS_UUID));
     }
     false
 }
@@ -184,8 +190,16 @@ fn get_device_info(connection: &gio::DBusConnection, object_path: &str) -> Optio
         object_path: object_path.to_string(),
         address: dict.lookup::<String>("Address").ok().flatten(),
         name: dict.lookup::<String>("Name").ok().flatten(),
-        connected: dict.lookup::<bool>("Connected").ok().flatten().unwrap_or(false),
-        paired: dict.lookup::<bool>("Paired").ok().flatten().unwrap_or(false),
+        connected: dict
+            .lookup::<bool>("Connected")
+            .ok()
+            .flatten()
+            .unwrap_or(false),
+        paired: dict
+            .lookup::<bool>("Paired")
+            .ok()
+            .flatten()
+            .unwrap_or(false),
     })
 }
 
@@ -233,7 +247,11 @@ fn on_properties_changed(
 
     info!(
         "AirPods {}: {} ({})",
-        if connected { "connected" } else { "disconnected" },
+        if connected {
+            "connected"
+        } else {
+            "disconnected"
+        },
         display(&info.name),
         display(&info.address)
     );
@@ -257,7 +275,11 @@ fn on_interfaces_added(monitor: &Inner, connection: &gio::DBusConnection, parame
     if !parameters.is_type(VariantTy::new("(oa{sa{sv}})").unwrap()) {
         return;
     }
-    let obj_path = parameters.child_value(0).str().unwrap_or_default().to_string();
+    let obj_path = parameters
+        .child_value(0)
+        .str()
+        .unwrap_or_default()
+        .to_string();
     let interfaces = parameters.child_value(1);
 
     /* Check if Device1 interface is present */
@@ -287,8 +309,15 @@ fn on_interfaces_removed(monitor: &Inner, parameters: &Variant) {
     if !parameters.is_type(VariantTy::new("(oas)").unwrap()) {
         return;
     }
-    let obj_path = parameters.child_value(0).str().unwrap_or_default().to_string();
-    let interfaces = parameters.child_value(1).get::<Vec<String>>().unwrap_or_default();
+    let obj_path = parameters
+        .child_value(0)
+        .str()
+        .unwrap_or_default()
+        .to_string();
+    let interfaces = parameters
+        .child_value(1)
+        .get::<Vec<String>>()
+        .unwrap_or_default();
 
     /* Battery1 goes away when our battery provider drops it: not a departure */
     if !interfaces.iter().any(|i| i == "org.bluez.Device1") {
@@ -604,4 +633,3 @@ pub fn bluez_device_connect(
         retried: false,
     });
 }
-

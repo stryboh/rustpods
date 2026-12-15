@@ -331,10 +331,7 @@ impl Inner {
                     entries.push(("LeftCharging", state.nearby_left_charging.to_variant()));
                     entries.push(("RightCharging", state.nearby_right_charging.to_variant()));
                     entries.push(("CaseCharging", case_charging.to_variant()));
-                    entries.push((
-                        "Host",
-                        state.nearby_host.unwrap_or("").to_variant(),
-                    ));
+                    entries.push(("Host", state.nearby_host.unwrap_or("").to_variant()));
                     entries.push((
                         "Name",
                         state
@@ -960,23 +957,46 @@ impl DbusService {
     }
 }
 
-
 /// Free-function names used by this module (C style), over the real
 /// crate::airpods_state / crate::airpods_settings types.
 pub mod standin {
     pub use crate::airpods_settings::*;
     pub use crate::airpods_state::*;
 
-    pub fn airpods_model_to_string(model: AirPodsModel) -> &'static str { model.to_str() }
-    pub fn airpods_state_get_display_name(state: &AirPodsState) -> &str { state.get_display_name() }
-    pub fn airpods_state_case_level(state: &AirPodsState) -> (i32, bool) { state.case_level() }
-    pub fn airpods_state_nearby_case_level(state: &AirPodsState) -> (i32, bool) { state.nearby_case_level() }
-    pub fn airpods_state_get_setting(state: &AirPodsState, id: u8) -> Option<u8> { state.get_setting(id) }
-    pub fn noise_control_mode_to_string(mode: NoiseControlMode) -> &'static str { mode.as_str() }
-    pub fn noise_control_mode_from_string(s: &str) -> Option<NoiseControlMode> { NoiseControlMode::from_name(s) }
-    pub fn airpods_model_supports_anc(model: AirPodsModel) -> bool { model.supports_anc() }
-    pub fn airpods_model_supports_adaptive(model: AirPodsModel) -> bool { model.supports_adaptive() }
-    pub fn airpods_model_is_headphones(model: AirPodsModel) -> bool { model.is_headphones() }
-    pub fn airpods_setting_encode(def: &AirPodsSettingDef, value: i32) -> Option<u8> { def.encode(value) }
-    pub fn airpods_setting_decode(def: &AirPodsSettingDef, byte: u8) -> i32 { def.decode(byte) }
+    pub fn airpods_model_to_string(model: AirPodsModel) -> &'static str {
+        model.to_str()
+    }
+    pub fn airpods_state_get_display_name(state: &AirPodsState) -> &str {
+        state.get_display_name()
+    }
+    pub fn airpods_state_case_level(state: &AirPodsState) -> (i32, bool) {
+        state.case_level()
+    }
+    pub fn airpods_state_nearby_case_level(state: &AirPodsState) -> (i32, bool) {
+        state.nearby_case_level()
+    }
+    pub fn airpods_state_get_setting(state: &AirPodsState, id: u8) -> Option<u8> {
+        state.get_setting(id)
+    }
+    pub fn noise_control_mode_to_string(mode: NoiseControlMode) -> &'static str {
+        mode.as_str()
+    }
+    pub fn noise_control_mode_from_string(s: &str) -> Option<NoiseControlMode> {
+        NoiseControlMode::from_name(s)
+    }
+    pub fn airpods_model_supports_anc(model: AirPodsModel) -> bool {
+        model.supports_anc()
+    }
+    pub fn airpods_model_supports_adaptive(model: AirPodsModel) -> bool {
+        model.supports_adaptive()
+    }
+    pub fn airpods_model_is_headphones(model: AirPodsModel) -> bool {
+        model.is_headphones()
+    }
+    pub fn airpods_setting_encode(def: &AirPodsSettingDef, value: i32) -> Option<u8> {
+        def.encode(value)
+    }
+    pub fn airpods_setting_decode(def: &AirPodsSettingDef, byte: u8) -> i32 {
+        def.decode(byte)
+    }
 }

@@ -109,9 +109,9 @@ struct State {
     lists: i32,
     primary_in: bool,
     secondary_in: bool,
-    primary_out_us: i64, // When the primary pod came out, 0 if in
-    back_us: i64,        // When reconnected after a drop
-    playing_here: bool,  // The AirPods play from this computer
+    primary_out_us: i64,        // When the primary pod came out, 0 if in
+    back_us: i64,               // When reconnected after a drop
+    playing_here: bool,         // The AirPods play from this computer
     alone_id: Option<SourceId>, // Checking that the other device came
 
     relinked: bool, // Reconnected for being alone: not again
@@ -206,8 +206,7 @@ fn on_alone_check(shared: &Rc<Shared>) {
         // a pause or a gap between videos would cut the AirPods mid-session
         // Recording (the HD microphone): a reconnection would cut it, and the
         // AirPods may have dropped for it
-        if !st.enabled || !st.partner.is_empty() || st.relinked || st.playing_here || st.recording
-        {
+        if !st.enabled || !st.partner.is_empty() || st.relinked || st.playing_here || st.recording {
             return;
         }
         // Still in the case: once a pod is worn, not to cut them for nothing
@@ -231,7 +230,8 @@ fn update_list(shared: &Rc<Shared>, my_address: &str) {
     let (packet, mine_first, now) = {
         let st = shared.state.borrow();
         let mine_first = (st.my_flags & HOST_PLAYS) != 0;
-        let same = st.listed_with.eq_ignore_ascii_case(&st.partner) && st.listed_first == mine_first;
+        let same =
+            st.listed_with.eq_ignore_ascii_case(&st.partner) && st.listed_first == mine_first;
         if same && (st.my_flags & HOST_LISTED) != 0 {
             return;
         }
@@ -255,7 +255,11 @@ fn update_list(shared: &Rc<Shared>, my_address: &str) {
 
     info!(
         "Asking the AirPods to keep this computer with the other device ({} first)",
-        if mine_first { "this computer" } else { "the other device" }
+        if mine_first {
+            "this computer"
+        } else {
+            "the other device"
+        }
     );
     if !(shared.callbacks.send)(&packet) {
         return;
@@ -299,7 +303,13 @@ impl Tipi {
 
     /// Same, with other delays (the tests shorten them)
     pub fn with_timings(callbacks: TipiCallbacks, timings: TipiTimings) -> Tipi {
-        Tipi { shared: Rc::new(Shared { callbacks, timings, state: RefCell::new(State::default()) }) }
+        Tipi {
+            shared: Rc::new(Shared {
+                callbacks,
+                timings,
+                state: RefCell::new(State::default()),
+            }),
+        }
     }
 
     pub fn set_enabled(&self, enabled: bool) {
@@ -315,14 +325,21 @@ impl Tipi {
     pub fn link_opened(&self) {
         {
             let mut st = self.shared.state.borrow_mut();
-            st.back_us = if st.reconnecting { glib::monotonic_time() } else { 0 };
+            st.back_us = if st.reconnecting {
+                glib::monotonic_time()
+            } else {
+                0
+            };
         }
         cancel_reconnect(&self.shared);
         let mut st = self.shared.state.borrow_mut();
         reset_session(&mut st);
         if st.enabled {
-            st.alone_id =
-                Some(timeout(&self.shared, self.shared.timings.alone_check_ms, on_alone_check));
+            st.alone_id = Some(timeout(
+                &self.shared,
+                self.shared.timings.alone_check_ms,
+                on_alone_check,
+            ));
         }
     }
 
@@ -361,8 +378,11 @@ impl Tipi {
         st.in_case = in_case;
         if st.alone_waiting && (primary_in || secondary_in) && st.alone_id.is_none() {
             st.alone_waiting = false;
-            st.alone_id =
-                Some(timeout(&self.shared, self.shared.timings.alone_check_ms, on_alone_check));
+            st.alone_id = Some(timeout(
+                &self.shared,
+                self.shared.timings.alone_check_ms,
+                on_alone_check,
+            ));
         }
         if st.primary_in && !primary_in {
             st.primary_out_us = glib::monotonic_time();

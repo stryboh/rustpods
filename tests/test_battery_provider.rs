@@ -21,7 +21,11 @@ fn lookup(dict: &Variant, key: &str) -> Option<Variant> {
     dict.iter().find_map(|entry| {
         (entry.child_value(0).str() == Some(key)).then(|| {
             let value = entry.child_value(1);
-            if value.is_type(glib::VariantTy::VARIANT) { value.as_variant().unwrap() } else { value }
+            if value.is_type(glib::VariantTy::VARIANT) {
+                value.as_variant().unwrap()
+            } else {
+                value
+            }
         })
     })
 }

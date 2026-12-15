@@ -116,7 +116,12 @@ fn transport_state(path: &str, interface: &str, state: &str) {
         changed.end(),
         Vec::<String>::new().to_variant(),
     ]);
-    fake_bluez::emit(path, "org.freedesktop.DBus.Properties", "PropertiesChanged", params);
+    fake_bluez::emit(
+        path,
+        "org.freedesktop.DBus.Properties",
+        "PropertiesChanged",
+        params,
+    );
 }
 
 /* The audio stream under the AirPods' path is logged, nothing else */

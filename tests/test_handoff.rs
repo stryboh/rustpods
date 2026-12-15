@@ -164,12 +164,20 @@ fn test_call_ringing_blink() {
     run_for(20);
     handoff.source_changed(Some("none"), false); // The blink
     run_for(30); // Shorter than call_end_ms
-    assert_eq!(calls.restarted.get(), 0, "the blink must not get the sound back");
+    assert_eq!(
+        calls.restarted.get(),
+        0,
+        "the blink must not get the sound back"
+    );
     handoff.source_changed(Some("other"), true); // Ringing again
     handoff.playback_started(); // The music resumed here (ear detection)
     run_for(150);
     assert!(handoff.in_call());
-    assert_eq!(calls.restarted.get(), 0, "playback here must not take the AirPods from the call");
+    assert_eq!(
+        calls.restarted.get(),
+        0,
+        "playback here must not take the AirPods from the call"
+    );
     assert_eq!(calls.tried_again.get(), 0);
     wait_for(|| calls.paused.get() >= 1);
     assert_eq!(calls.paused.get(), 1);

@@ -439,7 +439,10 @@ impl Inner {
     /// only muted, and phone calls on the iPhone had no sound. Its
     /// link.passive is only in the link's info, so the link is bound; if
     /// that fails it counts, as in C.
-    fn watch_link(self: &Rc<Self>, global: &pw::registry::GlobalObject<&spa::utils::dict::DictRef>) {
+    fn watch_link(
+        self: &Rc<Self>,
+        global: &pw::registry::GlobalObject<&spa::utils::dict::DictRef>,
+    ) {
         let id = global.id;
         let registry = self.pw.borrow().as_ref().and_then(|c| c.registry.clone());
         let link = registry.and_then(|r| r.bind::<pw::link::Link, _>(global).ok());
@@ -548,7 +551,12 @@ impl Inner {
         self.state.borrow_mut().links.clear();
         // Before the connection they belong to, and like it never from
         // within a PipeWire callback
-        let proxies: Vec<_> = self.link_proxies.borrow_mut().drain().map(|(_, v)| v).collect();
+        let proxies: Vec<_> = self
+            .link_proxies
+            .borrow_mut()
+            .drain()
+            .map(|(_, v)| v)
+            .collect();
         if self.in_pw_callback.get() {
             glib::idle_add_local_once(move || drop(proxies));
         } else {

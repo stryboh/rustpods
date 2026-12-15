@@ -33,7 +33,10 @@ fn manufacturer_data(company: u16, value: u8) -> Variant {
     let bytes = Variant::array_from_fixed_array(&[0x07u8, value]);
     Variant::array_from_iter_with_type(
         VariantTy::new("{qv}").unwrap(),
-        [Variant::from_dict_entry(&company.to_variant(), &bytes.to_variant())],
+        [Variant::from_dict_entry(
+            &company.to_variant(),
+            &bytes.to_variant(),
+        )],
     )
 }
 
@@ -105,13 +108,23 @@ fn test_adverts() {
 
     /* Found with its data */
     let ours = fake_bluez::add_device(OURS, "", false, false, false);
-    fake_bluez::set(&ours, "ManufacturerData", manufacturer_data(APPLE_COMPANY_ID, 1), false);
+    fake_bluez::set(
+        &ours,
+        "ManufacturerData",
+        manufacturer_data(APPLE_COMPANY_ID, 1),
+        false,
+    );
     fake_bluez::announce(&ours);
     wait_adverts(&seen, 1);
     assert_eq!(seen.borrow().filtered, 1);
 
     /* New data, then the same advert again */
-    fake_bluez::set(&ours, "ManufacturerData", manufacturer_data(APPLE_COMPANY_ID, 2), true);
+    fake_bluez::set(
+        &ours,
+        "ManufacturerData",
+        manufacturer_data(APPLE_COMPANY_ID, 2),
+        true,
+    );
     wait_adverts(&seen, 2);
     assert_eq!(seen.borrow().last_byte, 2);
     set_rssi(&ours, -50);
@@ -122,15 +135,30 @@ fn test_adverts() {
 
     /* Someone else's iPhone: decided once, then ignored */
     let phone = fake_bluez::add_device(OTHER_PHONE, "", false, false, false);
-    fake_bluez::set(&phone, "ManufacturerData", manufacturer_data(APPLE_COMPANY_ID, 3), true);
+    fake_bluez::set(
+        &phone,
+        "ManufacturerData",
+        manufacturer_data(APPLE_COMPANY_ID, 3),
+        true,
+    );
     fake_bluez::run(50);
     assert_eq!(seen.borrow().filtered, 2);
-    fake_bluez::set(&phone, "ManufacturerData", manufacturer_data(APPLE_COMPANY_ID, 4), true);
+    fake_bluez::set(
+        &phone,
+        "ManufacturerData",
+        manufacturer_data(APPLE_COMPANY_ID, 4),
+        true,
+    );
     set_rssi(&phone, -60);
 
     /* A keyboard with other data, a device with none: one Get at most */
     let keyboard = fake_bluez::add_device(KEYBOARD, "", false, false, false);
-    fake_bluez::set(&keyboard, "ManufacturerData", manufacturer_data(0x0006, 5), true);
+    fake_bluez::set(
+        &keyboard,
+        "ManufacturerData",
+        manufacturer_data(0x0006, 5),
+        true,
+    );
     let silent = fake_bluez::add_device(SILENT, "", false, false, false);
     for i in 0..3 {
         set_rssi(&keyboard, -70 - i);
@@ -146,7 +174,12 @@ fn test_adverts() {
     assert_eq!(seen.borrow().adverts, 3);
 
     /* Apple data showing up later is still decided */
-    fake_bluez::set(&keyboard, "ManufacturerData", manufacturer_data(APPLE_COMPANY_ID, 6), true);
+    fake_bluez::set(
+        &keyboard,
+        "ManufacturerData",
+        manufacturer_data(APPLE_COMPANY_ID, 6),
+        true,
+    );
     fake_bluez::run(50);
     assert_eq!(seen.borrow().filtered, 3);
 }
@@ -156,7 +189,12 @@ fn test_stopped() {
     let (scanner, seen) = scanner_new();
 
     let ours = fake_bluez::add_device(OURS, "", false, false, false);
-    fake_bluez::set(&ours, "ManufacturerData", manufacturer_data(APPLE_COMPANY_ID, 1), true);
+    fake_bluez::set(
+        &ours,
+        "ManufacturerData",
+        manufacturer_data(APPLE_COMPANY_ID, 1),
+        true,
+    );
     set_rssi(&ours, -50);
     fake_bluez::run(50);
     assert_eq!(seen.borrow().adverts, 0);
@@ -174,11 +212,21 @@ fn test_reset_filter() {
     scanner.start();
 
     let phone = fake_bluez::add_device(OTHER_PHONE, "", false, false, false);
-    fake_bluez::set(&phone, "ManufacturerData", manufacturer_data(APPLE_COMPANY_ID, 1), true);
+    fake_bluez::set(
+        &phone,
+        "ManufacturerData",
+        manufacturer_data(APPLE_COMPANY_ID, 1),
+        true,
+    );
     fake_bluez::run(50);
     assert_eq!(seen.borrow().filtered, 1);
     scanner.reset_filter();
-    fake_bluez::set(&phone, "ManufacturerData", manufacturer_data(APPLE_COMPANY_ID, 2), true);
+    fake_bluez::set(
+        &phone,
+        "ManufacturerData",
+        manufacturer_data(APPLE_COMPANY_ID, 2),
+        true,
+    );
     fake_bluez::run(50);
     assert_eq!(seen.borrow().filtered, 2);
 }
@@ -189,7 +237,12 @@ fn test_free_pending() {
     scanner.start();
 
     let ours = fake_bluez::add_device(OURS, "", false, false, false);
-    fake_bluez::set(&ours, "ManufacturerData", manufacturer_data(APPLE_COMPANY_ID, 1), true);
+    fake_bluez::set(
+        &ours,
+        "ManufacturerData",
+        manufacturer_data(APPLE_COMPANY_ID, 1),
+        true,
+    );
     wait_adverts(&seen, 1);
     fake_bluez::delay_get(100);
     set_rssi(&ours, -50);

@@ -20,7 +20,12 @@ pub fn idle_from_logind(idle_hint: bool, idle_since_us: u64, now_us: u64) -> i64
     ((now_us - idle_since_us) / 1000) as i64
 }
 
-fn logind_property(bus: &gio::DBusConnection, path: &str, iface: &str, name: &str) -> Option<Variant> {
+fn logind_property(
+    bus: &gio::DBusConnection,
+    path: &str,
+    iface: &str,
+    name: &str,
+) -> Option<Variant> {
     let reply = bus
         .call_sync(
             Some("org.freedesktop.login1"),

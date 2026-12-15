@@ -38,7 +38,11 @@ pub struct RelinkTimings {
 
 impl Default for RelinkTimings {
     fn default() -> Self {
-        RelinkTimings { settle_ms: 2000, pause_ms: 1000, step_ms: 30000 }
+        RelinkTimings {
+            settle_ms: 2000,
+            pause_ms: 1000,
+            step_ms: 30000,
+        }
     }
 }
 
@@ -164,7 +168,11 @@ impl Relink {
     /// Same, with other delays (the tests shorten them)
     pub fn with_timings(callbacks: RelinkCallbacks, timings: RelinkTimings) -> Relink {
         Relink {
-            shared: Rc::new(Shared { callbacks, timings, state: RefCell::new(State::default()) }),
+            shared: Rc::new(Shared {
+                callbacks,
+                timings,
+                state: RefCell::new(State::default()),
+            }),
         }
     }
 

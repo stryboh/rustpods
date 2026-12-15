@@ -120,13 +120,19 @@ impl AirPodsModel {
     pub fn has_ble_case(self) -> bool {
         matches!(
             self,
-            AirPodsModel::Pro2 | AirPodsModel::Pro2Usbc | AirPodsModel::Pro3 | AirPodsModel::AirPods4Anc
+            AirPodsModel::Pro2
+                | AirPodsModel::Pro2Usbc
+                | AirPodsModel::Pro3
+                | AirPodsModel::AirPods4Anc
         )
     }
 
     /// Headphones (AirPods Max) vs earbuds (C `airpods_model_is_headphones`)
     pub fn is_headphones(self) -> bool {
-        matches!(self, AirPodsModel::Max | AirPodsModel::MaxUsbc | AirPodsModel::Max2)
+        matches!(
+            self,
+            AirPodsModel::Max | AirPodsModel::MaxUsbc | AirPodsModel::Max2
+        )
     }
 
     /// Model from its model number, e.g. "A2699" -> Pro2
@@ -265,7 +271,11 @@ pub struct BatteryInfo {
 
 impl Default for BatteryInfo {
     fn default() -> Self {
-        BatteryInfo { level: -1, status: BatteryStatus::Unknown, available: false }
+        BatteryInfo {
+            level: -1,
+            status: BatteryStatus::Unknown,
+            available: false,
+        }
     }
 }
 
@@ -525,10 +535,21 @@ impl AirPodsState {
         case_level: i8,
         case_status: BatteryStatus,
     ) {
-        self.battery.left = BatteryInfo { level: left, status: left_status, available: left >= 0 };
-        self.battery.right = BatteryInfo { level: right, status: right_status, available: right >= 0 };
-        self.battery.case_battery =
-            BatteryInfo { level: case_level, status: case_status, available: case_level >= 0 };
+        self.battery.left = BatteryInfo {
+            level: left,
+            status: left_status,
+            available: left >= 0,
+        };
+        self.battery.right = BatteryInfo {
+            level: right,
+            status: right_status,
+            available: right >= 0,
+        };
+        self.battery.case_battery = BatteryInfo {
+            level: case_level,
+            status: case_status,
+            available: case_level >= 0,
+        };
     }
 
     /// Case battery as the AirPods report it or, when they don't know it (pods
@@ -541,7 +562,10 @@ impl AirPodsState {
                 self.battery.case_battery.status == BatteryStatus::Charging,
             );
         }
-        (self.case_advert_level, self.case_advert_level >= 0 && self.case_advert_charging)
+        (
+            self.case_advert_level,
+            self.case_advert_level >= 0 && self.case_advert_charging,
+        )
     }
 
     /// Same for AirPods seen nearby but not connected here
@@ -550,7 +574,10 @@ impl AirPodsState {
         if self.nearby_case >= 0 {
             return (self.nearby_case, self.nearby_case_charging);
         }
-        (self.case_advert_level, self.case_advert_level >= 0 && self.case_advert_charging)
+        (
+            self.case_advert_level,
+            self.case_advert_level >= 0 && self.case_advert_charging,
+        )
     }
 
     /// Update the estimated listening time; returns true if it changed
@@ -567,8 +594,16 @@ impl AirPodsState {
 
     fn update_left_right(&mut self) {
         let e = &mut self.ear_detection;
-        e.left_in_ear = if e.primary_left { e.primary_in_ear } else { e.secondary_in_ear };
-        e.right_in_ear = if e.primary_left { e.secondary_in_ear } else { e.primary_in_ear };
+        e.left_in_ear = if e.primary_left {
+            e.primary_in_ear
+        } else {
+            e.secondary_in_ear
+        };
+        e.right_in_ear = if e.primary_left {
+            e.secondary_in_ear
+        } else {
+            e.primary_in_ear
+        };
     }
 
     /// Update ear detection, as reported for the primary and secondary pods
@@ -586,7 +621,10 @@ impl AirPodsState {
         }
         let left = self.ear_detection.left_in_ear;
         let right = self.ear_detection.right_in_ear;
-        info!("Primary pod: {}", if primary_left { "left" } else { "right" });
+        info!(
+            "Primary pod: {}",
+            if primary_left { "left" } else { "right" }
+        );
         self.ear_detection.primary_left = primary_left;
         self.update_left_right();
         left != self.ear_detection.left_in_ear || right != self.ear_detection.right_in_ear
@@ -610,8 +648,12 @@ impl AirPodsState {
         anc_enabled: bool,
         adaptive_enabled: bool,
     ) {
-        self.listening_modes =
-            ListeningModesConfig { off_enabled, transparency_enabled, anc_enabled, adaptive_enabled };
+        self.listening_modes = ListeningModesConfig {
+            off_enabled,
+            transparency_enabled,
+            anc_enabled,
+            adaptive_enabled,
+        };
     }
 
     /// Store a setting value received from (or sent to) the AirPods.

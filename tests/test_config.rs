@@ -92,7 +92,10 @@ fn test_save_load() {
 #[test]
 fn test_research_log_kept() {
     let dir = Isolated::new();
-    dir.write("daemon.conf", "[Settings]\near_pause_mode=1\nresearch_log=true\n");
+    dir.write(
+        "daemon.conf",
+        "[Settings]\near_pause_mode=1\nresearch_log=true\n",
+    );
     let mut config = config_load();
     assert!(config.research_log);
 
@@ -150,7 +153,10 @@ fn test_profile() {
 #[test]
 fn test_profile_level_clamped() {
     let dir = Isolated::new();
-    dir.write("devices.conf", "[00_11_22_33_44_55]\nadaptive_noise_level=250\nhas_saved_settings=true\n");
+    dir.write(
+        "devices.conf",
+        "[00_11_22_33_44_55]\nadaptive_noise_level=250\nhas_saved_settings=true\n",
+    );
     let mut loaded = DeviceProfile::default();
     assert!(config_load_device_profile(ADDRESS, &mut loaded));
     assert_eq!(loaded.adaptive_noise_level, 100);
@@ -189,23 +195,42 @@ fn test_irk() {
     assert_eq!(config_load_proximity_irk(), None);
 
     assert!(config_save_proximity_irk(ADDRESS, &irk));
-    assert_eq!(config_load_proximity_irk(), Some((ADDRESS.to_string(), irk)));
+    assert_eq!(
+        config_load_proximity_irk(),
+        Some((ADDRESS.to_string(), irk))
+    );
 
     // The battery key lives next to it
     let enc = [0x5Au8; 16];
     assert_eq!(config_load_proximity_enc(ADDRESS), None);
     assert!(config_save_proximity_enc(ADDRESS, &enc));
     assert_eq!(config_load_proximity_enc(ADDRESS), Some(enc));
-    assert_eq!(config_load_proximity_irk(), Some((ADDRESS.to_string(), irk)));
+    assert_eq!(
+        config_load_proximity_irk(),
+        Some((ADDRESS.to_string(), irk))
+    );
 
     // Keys are secrets: readable by the user only, in a private directory
     let path = dir.file("keys.conf");
-    assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
-    assert_eq!(fs::metadata(path.parent().unwrap()).unwrap().permissions().mode() & 0o777, 0o700);
+    assert_eq!(
+        fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+    assert_eq!(
+        fs::metadata(path.parent().unwrap())
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777,
+        0o700
+    );
 
     // The AirPods used last are the ones to recognize
     assert!(config_save_proximity_irk(OTHER_ADDRESS, &other));
-    assert_eq!(config_load_proximity_irk(), Some((OTHER_ADDRESS.to_string(), other)));
+    assert_eq!(
+        config_load_proximity_irk(),
+        Some((OTHER_ADDRESS.to_string(), other))
+    );
 }
 
 #[test]
@@ -228,7 +253,10 @@ fn test_broken_config_kept() {
     let config = config_load();
     let warnings = log_capture::take_level(Level::Warn);
     assert_eq!(warnings.len(), 1, "{warnings:?}");
-    assert!(warnings[0].starts_with("Failed to load config file"), "{warnings:?}");
+    assert!(
+        warnings[0].starts_with("Failed to load config file"),
+        "{warnings:?}"
+    );
 
     assert!(!config.auto_connect);
     assert_eq!(dir.read("daemon.conf"), broken);
@@ -251,7 +279,10 @@ fn test_broken_files_kept() {
 
     let warnings = log_capture::take_level(Level::Warn);
     assert_eq!(warnings.len(), 3, "{warnings:?}");
-    assert!(warnings.iter().all(|w| w.starts_with("Not writing ")), "{warnings:?}");
+    assert!(
+        warnings.iter().all(|w| w.starts_with("Not writing ")),
+        "{warnings:?}"
+    );
 
     assert_eq!(dir.read("devices.conf"), broken);
     assert_eq!(dir.read("keys.conf"), broken);

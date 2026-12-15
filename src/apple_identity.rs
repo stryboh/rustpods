@@ -104,7 +104,10 @@ fn on_register_done(
         return;
     };
     ai.registered.set(false);
-    warn!("Could not publish the Apple identity to BlueZ: {}", error.message());
+    warn!(
+        "Could not publish the Apple identity to BlueZ: {}",
+        error.message()
+    );
 }
 
 impl Inner {
@@ -120,7 +123,9 @@ impl Inner {
 
         self.registered.set(true);
         let params = Variant::tuple_from_iter([
-            glib::variant::ObjectPath::try_from(PROFILE_PATH.to_string()).unwrap().to_variant(),
+            glib::variant::ObjectPath::try_from(PROFILE_PATH.to_string())
+                .unwrap()
+                .to_variant(),
             PNP_INFORMATION_UUID.to_variant(),
             options.end(),
         ]);
@@ -194,9 +199,11 @@ impl AppleIdentity {
         let interface = node_info.lookup_interface("org.bluez.Profile1").unwrap();
         let object_id = bus
             .register_object(PROFILE_PATH, &interface)
-            .method_call(|_conn, _sender, _path, _iface, method, _params, invocation| {
-                on_profile_method(method, invocation);
-            })
+            .method_call(
+                |_conn, _sender, _path, _iface, method, _params, invocation| {
+                    on_profile_method(method, invocation);
+                },
+            )
             .build()
             .ok();
         *inner.object_id.borrow_mut() = object_id;

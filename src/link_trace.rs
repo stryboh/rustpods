@@ -35,8 +35,16 @@ fn on_disconnected(trace: &Inner, path: &str, parameters: &Variant) {
     if !parameters.is_type(VariantTy::new("(ss)").unwrap()) {
         return;
     }
-    let name = parameters.child_value(0).str().unwrap_or_default().to_string();
-    let message = parameters.child_value(1).str().unwrap_or_default().to_string();
+    let name = parameters
+        .child_value(0)
+        .str()
+        .unwrap_or_default()
+        .to_string();
+    let message = parameters
+        .child_value(1)
+        .str()
+        .unwrap_or_default()
+        .to_string();
     if name == "org.bluez.Reason.Local" {
         /* Not in C: rustpods logs its own disconnections just before (a
          * reconnection, a stuck connection); without one, something else
@@ -113,7 +121,11 @@ impl LinkTrace {
                 }
             },
         );
-        Some(LinkTrace { inner, _disconnected: disconnected, _transport: transport })
+        Some(LinkTrace {
+            inner,
+            _disconnected: disconnected,
+            _transport: transport,
+        })
     }
 
     /// The AirPods followed: their BlueZ object path, None for none

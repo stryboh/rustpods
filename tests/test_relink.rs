@@ -60,7 +60,11 @@ fn new_relink(calls: &Rc<Calls>) -> Relink {
                 c3.check((0..=1).contains(&d));
             })),
         },
-        RelinkTimings { settle_ms: 20, pause_ms: 10, step_ms: 100 },
+        RelinkTimings {
+            settle_ms: 20,
+            pause_ms: 10,
+            step_ms: 100,
+        },
     )
 }
 

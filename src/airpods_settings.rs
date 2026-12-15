@@ -31,16 +31,51 @@ pub const AIRPODS_SETTING_COUNT: usize = 7;
 /// Values checked on AirPods Pro 2 USB-C against the iPhone settings screens:
 /// every scale is 0 = default, 1 and 2 = the next steps.
 pub static SETTINGS: [AirPodsSettingDef; AIRPODS_SETTING_COUNT] = [
-    AirPodsSettingDef { key: "OneBudANC", id: 0x1B, kind: AirPodsSettingKind::Bool, max: 0 },
-    AirPodsSettingDef { key: "PersonalizedVolume", id: 0x26, kind: AirPodsSettingKind::Bool, max: 0 },
-    AirPodsSettingDef { key: "SleepDetection", id: 0x35, kind: AirPodsSettingKind::Bool, max: 0 },
+    AirPodsSettingDef {
+        key: "OneBudANC",
+        id: 0x1B,
+        kind: AirPodsSettingKind::Bool,
+        max: 0,
+    },
+    AirPodsSettingDef {
+        key: "PersonalizedVolume",
+        id: 0x26,
+        kind: AirPodsSettingKind::Bool,
+        max: 0,
+    },
+    AirPodsSettingDef {
+        key: "SleepDetection",
+        id: 0x35,
+        kind: AirPodsSettingKind::Bool,
+        max: 0,
+    },
     // default, slower, slowest
-    AirPodsSettingDef { key: "PressSpeed", id: 0x17, kind: AirPodsSettingKind::Choice, max: 2 },
+    AirPodsSettingDef {
+        key: "PressSpeed",
+        id: 0x17,
+        kind: AirPodsSettingKind::Choice,
+        max: 2,
+    },
     // default, shorter, shortest
-    AirPodsSettingDef { key: "PressHoldDuration", id: 0x18, kind: AirPodsSettingKind::Choice, max: 2 },
-    AirPodsSettingDef { key: "VolumeSwipe", id: 0x25, kind: AirPodsSettingKind::Bool, max: 0 },
+    AirPodsSettingDef {
+        key: "PressHoldDuration",
+        id: 0x18,
+        kind: AirPodsSettingKind::Choice,
+        max: 2,
+    },
+    AirPodsSettingDef {
+        key: "VolumeSwipe",
+        id: 0x25,
+        kind: AirPodsSettingKind::Bool,
+        max: 0,
+    },
     // default, longer, longest
-    AirPodsSettingDef { key: "VolumeSwipeSpeed", id: 0x23, kind: AirPodsSettingKind::Choice, max: 2 },
+    AirPodsSettingDef {
+        key: "VolumeSwipeSpeed",
+        id: 0x23,
+        kind: AirPodsSettingKind::Choice,
+        max: 2,
+    },
 ];
 
 /// Setting at a given index (0..AIRPODS_SETTING_COUNT-1)
