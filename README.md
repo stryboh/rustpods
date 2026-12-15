@@ -56,6 +56,31 @@ binary links it statically. System FFmpeg upgrades don't affect it.
 On Arch, PipeWire already includes the AAC Bluetooth codec for music. Ubuntu's
 PipeWire doesn't include it.
 
+## Virtual mic for Chrome, Teams, Slack, Discord
+
+The HD microphone ("AirPods Pro 3 (HD)") only exists while the AirPods are connected.
+Chrome and Chrome-based apps (Teams, Meet, Slack, Discord) read their mic list once, so they
+often don't see it, or lose it after a reconnection until the page or app restarts.
+
+`rustpods-virtual-mic.service` adds **"VIRTUAL MIC - Airpods"**, a mic that always exists:
+
+- AirPods connected: it records from their HD microphone.
+- AirPods not connected: it records from the default mic. It switches to the AirPods by
+  itself when they connect, also in the middle of a call.
+- While no app records from it, the AirPods mic stays off.
+
+Enable it once, then pick "VIRTUAL MIC - Airpods" in the app:
+
+    systemctl --user enable --now rustpods-virtual-mic.service
+
+It is a PipeWire loopback in its own process (`~/.local/share/rustpods/virtual-mic.conf`),
+so enabling or updating it doesn't restart PipeWire.
+
+If Chrome shows no devices or plays nothing after PipeWire itself restarted, restart Chrome's
+audio process (tabs stay open), then reload the page:
+
+    pkill -f 'utility-sub-type=audio[.]mojom'
+
 ## Development
 
     FFMPEG_DIR=$(scripts/ffmpeg-static.sh | tail -n1) cargo test --features static-ffmpeg

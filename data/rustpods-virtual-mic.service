@@ -1,0 +1,11 @@
+[Unit]
+Description=rustpods virtual mic ("VIRTUAL MIC - Airpods"): always present, records from the AirPods HD mic
+After=pipewire.service wireplumber.service
+BindsTo=pipewire.service
+
+[Service]
+ExecStart=/usr/bin/pipewire -c %h/.local/share/rustpods/virtual-mic.conf
+Restart=on-failure
+
+[Install]
+WantedBy=pipewire.service
