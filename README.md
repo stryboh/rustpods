@@ -49,6 +49,25 @@ EarPort's daemon first if you run one. Then:
 
 Pair the AirPods once with your desktop's Bluetooth settings or `bluetoothctl`.
 
+#### iPhone and this computer together
+
+`apple_handoff` (on by default) presents this computer to the AirPods as an Apple device.
+The AirPods then keep both the iPhone and this computer connected and switch between them.
+With it off, they treat the computer as an ordinary Bluetooth device and drop it as soon as
+the iPhone connects (`Socket error or hangup`, `Connection terminated by remote user` in
+the log).
+
+The setting lives in `~/.config/earport/daemon.conf`, which rustpods writes on first start.
+A file written by an older release keeps `apple_handoff=false`, so turn it on by hand:
+
+    sed -i 's/^apple_handoff=false/apple_handoff=true/' ~/.config/earport/daemon.conf
+    systemctl --user restart rustpods
+
+rustpods reconnects the AirPods once so they read the new identity. Connect the iPhone and
+the log should list both hosts:
+
+    AirPods hosts (state 0): other device status 2 ..., this computer status 2 ...
+
 The HD microphone's AAC decoder comes from `scripts/ffmpeg-static.sh`. It builds a minimal
 FFmpeg from a pinned, checksummed source tarball, with only the AAC decoder, and the
 binary links it statically. System FFmpeg upgrades don't affect it.

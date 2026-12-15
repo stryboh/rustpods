@@ -158,7 +158,9 @@ pub fn config_get_defaults() -> EarPortConfig {
     EarPortConfig {
         ear_pause_mode: 1, // EAR_PAUSE_ONE_OUT
         auto_connect: false,
-        apple_handoff: false,
+        // On: without it the AirPods drop this computer when the iPhone
+        // connects, instead of keeping both
+        apple_handoff: true,
         hd_mic: false,
         stem_track_controls: true,
         stem_mutes_mic: false,

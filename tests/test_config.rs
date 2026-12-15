@@ -58,12 +58,14 @@ fn test_defaults() {
     assert_eq!(config.ear_pause_mode, 1);
     assert!(!config.auto_connect);
     assert!(!config.hd_mic);
+    assert!(config.apple_handoff);
     assert!(config.stem_track_controls);
     assert!(!config.research_log);
 
     // Written on first start, without the hidden option
     let contents = dir.read("daemon.conf");
     assert!(contents.contains("auto_connect=false"));
+    assert!(contents.contains("apple_handoff=true"));
     assert!(!contents.contains("research_log"));
 }
 
