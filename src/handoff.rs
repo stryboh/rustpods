@@ -55,6 +55,9 @@ pub struct HandoffTimings {
     pub resume_window_ms: u64,
     /// The AirPods should be back by then, otherwise try once more
     pub check_ms: u64,
+    /// A call is over once the other device has let the AirPods go this long:
+    /// a ringing iPhone lets them go for a second or two. Not in C.
+    pub call_end_ms: u64,
 }
 
 impl Default for HandoffTimings {
@@ -65,6 +68,7 @@ impl Default for HandoffTimings {
             settle_ms: 1500,
             resume_window_ms: 20000,
             check_ms: 2500,
+            call_end_ms: 5000,
         }
     }
 }
@@ -82,6 +86,7 @@ struct State {
     restart_id: Option<SourceId>, // Sound back shortly
     resume_id: Option<SourceId>,  // Players paused here resume shortly
     check_id: Option<SourceId>,   // Back after the restart?
+    call_end_id: Option<SourceId>, // Let go during a call: over for good?
     tried_again: bool,
     how: Option<HandoffRestart>, // For the pending restart
 }
@@ -180,7 +185,28 @@ fn resume_cb(shared: &Rc<Shared>) {
     restart_in(shared, &mut st, shared.timings.play_delay_ms);
 }
 
+/// The other device let the AirPods go for call_end_ms after a call: the call
+/// is over, the players paused for it resume, the sound comes back
+fn call_end_cb(shared: &Rc<Shared>) {
+    let paused = {
+        let mut st = shared.state.borrow_mut();
+        st.call_end_id = None;
+        cancel(&mut st.keep_id);
+        st.paused
+    };
+    if paused {
+        resume_cb(shared); // "the call is over, resuming here"
+        shared.state.borrow_mut().call = false;
+    } else {
+        shared.state.borrow_mut().call = false;
+        info!("Handoff: the call is over, getting the sound back");
+        let mut st = shared.state.borrow_mut();
+        restart_in(shared, &mut st, shared.timings.play_delay_ms);
+    }
+}
+
 fn cancel_all(st: &mut State) {
+    cancel(&mut st.call_end_id);
     cancel(&mut st.keep_id);
     cancel(&mut st.restart_id);
     cancel(&mut st.resume_id);
@@ -243,6 +269,7 @@ impl Handoff {
                 cancel(&mut st.restart_id);
                 cancel(&mut st.resume_id);
                 cancel(&mut st.check_id);
+                cancel(&mut st.call_end_id); // Still in the call
                 st.taken = true;
                 // Taken again within the wait: the same taking, players still paused
                 if st.paused {
@@ -253,6 +280,13 @@ impl Handoff {
                 }
                 if st.keep_id.is_none() {
                     st.keep_id = Some(timeout(shared, t.keep_ms, keep_done_cb));
+                }
+            }
+            Some("none") if st.call => {
+                // A ringing iPhone lets the AirPods go for a second: wait
+                // before calling the call over (taking them back would cut it)
+                if st.call_end_id.is_none() {
+                    st.call_end_id = Some(timeout(shared, t.call_end_ms, call_end_cb));
                 }
             }
             Some("none") => {
@@ -302,10 +336,21 @@ impl Handoff {
         st.how = Some(HandoffRestart::Any);
     }
 
+    /// Another device has the AirPods for a call (until it has let them go
+    /// for call_end_ms): nothing here should take them back
+    pub fn in_call(&self) -> bool {
+        let st = self.shared.state.borrow();
+        st.enabled && st.call
+    }
+
     /// A player started playing here
     pub fn playback_started(&self) {
         let mut st = self.shared.state.borrow_mut();
         if !st.enabled || !st.taken {
+            return;
+        }
+        if st.call {
+            info!("Handoff: playback started here during a call on another device: leaving the AirPods to it");
             return;
         }
         info!("Handoff: playback started here, getting the AirPods back");

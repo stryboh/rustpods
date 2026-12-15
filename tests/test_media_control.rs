@@ -259,6 +259,30 @@ fn test_one_out(bus: &str) {
     drop(mc);
 }
 
+/* Not in C: the AirPods play from another device (an iPhone call): a bud
+ * out and back in leaves the players here alone. 2026-12-15, the music
+ * resumed this way took the AirPods from the call. */
+fn test_elsewhere(bus: &str) {
+    let player = FakePlayer::new(bus, "elsewhere", "Playing");
+    let mc = new_mc();
+
+    ears(&mc, true, true);
+    mc.set_elsewhere(true);
+    ears(&mc, false, true);
+    ears(&mc, true, true);
+    assert_eq!(player.pauses(), 0);
+    assert_eq!(player.plays(), 0);
+
+    /* Back here: ear detection works again, from the buds' current state */
+    mc.set_elsewhere(false);
+    ears(&mc, false, true);
+    assert_eq!(player.pauses(), 1);
+    ears(&mc, true, true);
+    assert_eq!(player.plays(), 1);
+
+    drop(mc);
+}
+
 /* A player the user had paused stays paused */
 fn test_resumes_only_what_it_paused(bus: &str) {
     let music = FakePlayer::new(bus, "music", "Playing");
@@ -572,6 +596,7 @@ fn media_control() {
     #[allow(clippy::type_complexity)]
     let cases: &[(&str, fn(&str))] = &[
         ("/media/one-out", test_one_out),
+        ("/media/elsewhere", test_elsewhere),
         (
             "/media/resumes-only-what-it-paused",
             test_resumes_only_what_it_paused,

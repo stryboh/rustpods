@@ -1,3 +1,4 @@
+// DEMO: comment to test <leader>gD
 # rustpods: live test checklist (AirPods Pro 3)
 
 Upstream EarPort was only tested on AirPods Pro 2, so a "fail" may also be a Pro 3 difference.

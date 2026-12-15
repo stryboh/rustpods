@@ -355,6 +355,14 @@ fn on_playback_started() {
     if let Some(ac) = autoconnect() {
         ac.on_playback_started();
     }
+    /* A call on another device keeps the AirPods: telling them this computer
+     * plays would take them from the call (handoff logs it) */
+    if handoff().is_some_and(|h| h.in_call()) {
+        if let Some(h) = handoff() {
+            h.playback_started();
+        }
+        return;
+    }
     if let Some(t) = tipi() {
         t.playback_started();
     }
@@ -571,6 +579,12 @@ fn on_link_packet(pkt: &AapPacket<'_>) {
             if let Some(h) = handoff() {
                 h.source_changed(audio_source, source.source_type == AapAudioSourceType::Call);
             }
+            /* Elsewhere, or let go for a moment during a call there: the buds
+             * going in and out leave the players here alone */
+            if let Some(m) = media() {
+                let in_call = handoff().is_some_and(|h| h.in_call());
+                m.set_elsewhere(audio_source == Some("other") || (audio_source == Some("none") && in_call));
+            }
             if let Some(t) = tipi() {
                 t.source_changed(audio_source);
             }
@@ -589,6 +603,7 @@ fn on_link_disconnected() {
     hd_mic_set_connected(false);
     if let Some(m) = media() {
         m.session_ended();
+        m.set_elsewhere(false);
     }
     if let Some(h) = handoff() {
         h.source_changed(None, false);

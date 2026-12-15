@@ -1,6 +1,6 @@
 //! Port of daemon/tests/test_handoff.c: handoff decisions, with the delays
 //! shortened (keep: 100 ms, restart after playback: 20 ms, settle: 30 ms,
-//! check: 80 ms, resume window: 150 ms)
+//! check: 80 ms, resume window: 150 ms, call end: 60 ms)
 
 #[path = "support/wait.rs"]
 mod wait;
@@ -51,6 +51,7 @@ fn new_handoff() -> (Handoff, Rc<Calls>) {
             settle_ms: 30,
             check_ms: 80,
             resume_window_ms: 150,
+            call_end_ms: 60,
         },
     );
     handoff.set_enabled(true);
@@ -146,6 +147,43 @@ fn test_call() {
     wait_for(|| calls.resumed.get() >= 1);
     assert_eq!(calls.resumed.get(), 1);
     assert_eq!(calls.restarted.get(), 1);
+}
+
+/// 2026-12-15 08:23: a ringing iPhone let the AirPods go for a second, and a
+/// bud put back in resumed the music here. Neither may take the AirPods back
+/// from the call; once the iPhone has let them go long enough, the call is
+/// over and what was paused plays again.
+#[test]
+fn test_call_ringing_blink() {
+    let _s = serial();
+    let (handoff, calls) = new_handoff();
+
+    handoff.source_changed(Some("computer"), false);
+    handoff.source_changed(Some("other"), true); // Ringing
+    assert!(handoff.in_call());
+    run_for(20);
+    handoff.source_changed(Some("none"), false); // The blink
+    run_for(30); // Shorter than call_end_ms
+    assert_eq!(calls.restarted.get(), 0, "the blink must not get the sound back");
+    handoff.source_changed(Some("other"), true); // Ringing again
+    handoff.playback_started(); // The music resumed here (ear detection)
+    run_for(150);
+    assert!(handoff.in_call());
+    assert_eq!(calls.restarted.get(), 0, "playback here must not take the AirPods from the call");
+    assert_eq!(calls.tried_again.get(), 0);
+    wait_for(|| calls.paused.get() >= 1);
+    assert_eq!(calls.paused.get(), 1);
+
+    // Hung up: let go for good
+    handoff.source_changed(Some("none"), false);
+    run_for(40);
+    assert_eq!(calls.resumed.get(), 0, "not over yet");
+    run_for(80);
+    wait_for(|| calls.resumed.get() >= 1);
+    assert_eq!(calls.resumed.get(), 1);
+    wait_for(|| calls.restarted.get() >= 1);
+    assert_eq!(calls.restarted.get(), 1);
+    assert!(!handoff.in_call());
 }
 
 /// Only for a moment: the sound here comes back, nothing paused

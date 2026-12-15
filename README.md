@@ -1,6 +1,6 @@
 # rustpods
 
-AirPods daemon for Linux: a Rust port of the daemon of
+AirPods daemon for Linux (DEMO EDIT): a Rust port of the daemon of
 [EarPort](https://github.com/Anoryth/earport). It keeps EarPort's D-Bus interface
 (`io.github.anoryth.EarPort`) and config files (`~/.config/earport/`), so EarPort's
 clients work with it unchanged.
@@ -72,3 +72,5 @@ GPL-3.0-or-later (see `LICENSE`), like EarPort, whose AirPods protocol work buil
 [LibrePods](https://github.com/kavishdevar/librepods). Release binaries include
 FFmpeg's libavcodec/libavutil (LGPL-2.1-or-later, https://ffmpeg.org). Their source is
 the tarball pinned in `scripts/ffmpeg-static.sh`.
+
+<!-- DEMO: added line to test <leader>gD -->

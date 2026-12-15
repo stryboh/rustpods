@@ -54,6 +54,9 @@ impl EarPauseMode {
 struct Inner {
     connection: gio::DBusConnection,
     ear_pause_mode: Cell<EarPauseMode>,
+    /// The AirPods play from another device (a call on the iPhone, say): the
+    /// buds going in and out don't touch the players here. Not in C.
+    elsewhere: Cell<bool>,
 
     /* Track which players we paused, by unique bus name: another instance
      * of the same app may take the well-known name meanwhile */
@@ -430,6 +433,7 @@ impl MediaControl {
         let inner = Rc::new(Inner {
             connection: connection.clone(),
             ear_pause_mode: Cell::new(EarPauseMode::OneOut), /* Default: pause when one pod is removed */
+            elsewhere: Cell::new(false),
             paused_players: RefCell::new(Vec::new()),
             handoff_players: RefCell::new(Vec::new()),
             resume_count: Cell::new(0),
@@ -488,6 +492,15 @@ impl MediaControl {
     /// Called for each player paused because the user fell asleep.
     pub fn set_paused_for_sleep_callback(&self, callback: Option<PausedForSleepCallback>) {
         *self.inner.paused_for_sleep_callback.borrow_mut() = callback.map(Rc::new);
+    }
+
+    /// The AirPods play from another device (true) or not: while they do, ear
+    /// detection leaves the players alone. A bud put back in during an iPhone
+    /// call resumed the music here, which took the AirPods from the call.
+    pub fn set_elsewhere(&self, elsewhere: bool) {
+        if self.inner.elsewhere.replace(elsewhere) != elsewhere {
+            info!("Ear detection: the AirPods play {}", if elsewhere { "from another device, players left alone" } else { "here again" });
+        }
     }
 
     pub fn set_ear_pause_mode(&self, mode: EarPauseMode) {
@@ -587,6 +600,10 @@ impl MediaControl {
         mc.prev_state_valid.set(true);
 
         /* Execute actions */
+        if mc.elsewhere.get() && (should_pause || should_resume) {
+            info!("Ear detection: the AirPods play from another device, not touching the players");
+            return;
+        }
         if should_pause {
             info!("Ear detection: pods removed, pausing media");
             self.pause_all();

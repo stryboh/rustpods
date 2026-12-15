@@ -37,7 +37,19 @@ fn on_disconnected(trace: &Inner, path: &str, parameters: &Variant) {
     }
     let name = parameters.child_value(0).str().unwrap_or_default().to_string();
     let message = parameters.child_value(1).str().unwrap_or_default().to_string();
-    info!("BlueZ: AirPods link closed: {} ({})", message, name);
+    if name == "org.bluez.Reason.Local" {
+        /* Not in C: rustpods logs its own disconnections just before (a
+         * reconnection, a stuck connection); without one, something else
+         * on this computer asked BlueZ (the Waybar module logs as
+         * earport-waybar, else bluetoothctl or a Bluetooth settings app) */
+        info!(
+            "BlueZ: AirPods link closed: {} ({}); if rustpods logged no reason just before, \
+             another program on this computer disconnected them",
+            message, name
+        );
+    } else {
+        info!("BlueZ: AirPods link closed: {} ({})", message, name);
+    }
     let timeout = name == "org.bluez.Reason.Timeout";
     let callback = trace.closed_callback.borrow().clone();
     if let Some(callback) = callback {
