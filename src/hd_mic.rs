@@ -214,6 +214,37 @@ struct State {
     gain: f32,
 }
 
+/// What of the PipeWire graph tells whether a filter behind a passive link
+/// records. Not in C.
+#[derive(Default)]
+struct Graph {
+    /// Node -> (owning client, an audio source)
+    nodes: HashMap<u32, (u32, bool)>,
+    /// Link -> (output node, input node)
+    links: HashMap<u32, (u32, u32)>,
+    /// Our passive links -> the node they feed (a filter's capture side)
+    passive: HashMap<u32, u32>,
+}
+
+impl Graph {
+    /// A filter fed by a passive link records when its own source, a node
+    /// of the same client (a loopback or filter chain is one client), is
+    /// linked to something. The passive link's state can't tell: once our
+    /// stream runs it drives the filter too, so the link stays active after
+    /// the last app stopped recording from the filter, which kept the
+    /// AirPods' microphone open for good (the iPhone then lost their sound).
+    fn filter_records(&self, filter: u32) -> bool {
+        let Some(&(client, _)) = self.nodes.get(&filter) else {
+            return false;
+        };
+        self.links.values().any(|&(out, input)| {
+            out != filter
+                && input != filter
+                && matches!(self.nodes.get(&out), Some(&(c, true)) if c == client)
+        })
+    }
+}
+
 impl State {
     fn ring_push(&mut self, samples: &[f32]) {
         let peak = samples.iter().fold(0.0f32, |p, s| p.max(s.abs()));
@@ -265,6 +296,8 @@ struct Inner {
     /// Links leaving our source, bound to read link.passive (not in the
     /// registry's global properties). Not in C.
     link_proxies: RefCell<HashMap<u32, (pw::link::Link, pw::link::LinkListener)>>,
+    /// Nodes and links, for the filters behind passive links. Not in C.
+    graph: RefCell<Graph>,
     // Dropped last (see Drop for HdMic)
     context: pw::context::ContextRc,
     loop_: pw::loop_::LoopRc,
@@ -434,7 +467,7 @@ impl Inner {
 
     /// Not in C: a passive link (a filter such as a noise-suppression chain
     /// that only runs when something records from *it*) is not a recording
-    /// until it turns active.
+    /// until something records from that filter (see Graph::filter_records).
     /// Counting it kept the AirPods' microphone open for good: the stem then
     /// only muted, and phone calls on the iPhone had no sound. Its
     /// link.passive is only in the link's info, so the link is bound; if
@@ -461,17 +494,36 @@ impl Inner {
                     passive.set(v == "true" || v == "1");
                 }
                 let passive = passive.get();
-                // A passive link turns active when something records from
-                // the filter behind it
-                let active = matches!(info.state(), pw::link::LinkState::Active);
                 log::debug!(
                     "HD microphone: link {id} passive={passive} state={:?}",
                     info.state()
                 );
-                mic.link_counted(id, !passive || active);
+                if passive {
+                    // Records while something records from the filter behind it
+                    let filter = info.input_node_id();
+                    mic.graph.borrow_mut().passive.insert(id, filter);
+                    mic.recheck_passive();
+                } else {
+                    mic.link_counted(id, true);
+                }
             })
             .register();
         self.link_proxies.borrow_mut().insert(id, (link, listener));
+    }
+
+    /// Count our passive links whose filter records, drop the others
+    fn recheck_passive(self: &Rc<Self>) {
+        let verdicts: Vec<(u32, bool)> = {
+            let graph = self.graph.borrow();
+            graph
+                .passive
+                .iter()
+                .map(|(&link, &filter)| (link, graph.filter_records(filter)))
+                .collect()
+        };
+        for (link, records) in verdicts {
+            self.link_counted(link, records);
+        }
     }
 
     /// A link that records (or no longer does)
@@ -494,6 +546,14 @@ impl Inner {
     }
 
     fn on_global_remove(self: &Rc<Self>, id: u32) {
+        let known = {
+            let mut graph = self.graph.borrow_mut();
+            graph.passive.remove(&id);
+            graph.nodes.remove(&id).is_some() || graph.links.remove(&id).is_some()
+        };
+        if known {
+            self.recheck_passive();
+        }
         let proxy = self.link_proxies.borrow_mut().remove(&id);
         if let Some(proxy) = proxy {
             // Not its own callback running: safe to drop, but from the GLib
@@ -549,6 +609,7 @@ impl Inner {
     fn pipewire_close(&self) {
         self.stop_capture();
         self.state.borrow_mut().links.clear();
+        *self.graph.borrow_mut() = Graph::default();
         // Before the connection they belong to, and like it never from
         // within a PipeWire callback
         let proxies: Vec<_> = self
@@ -700,12 +761,33 @@ impl Inner {
                     let Some(mic) = w_global.upgrade() else {
                         return;
                     };
-                    if global.type_ != pw::types::ObjectType::Link {
-                        return;
-                    }
                     let Some(props) = global.props else { return };
-                    if mic.is_our_link(props.get(*pw::keys::LINK_OUTPUT_NODE)) {
-                        mic.watch_link(global);
+                    let id_of = |key: &str| props.get(key).and_then(|v| v.parse::<u32>().ok());
+                    match global.type_ {
+                        pw::types::ObjectType::Node => {
+                            let client = id_of("client.id").unwrap_or(u32::MAX);
+                            let source = props
+                                .get("media.class")
+                                .is_some_and(|c| c.starts_with("Audio/Source"));
+                            mic.graph
+                                .borrow_mut()
+                                .nodes
+                                .insert(global.id, (client, source));
+                            mic.recheck_passive();
+                        }
+                        pw::types::ObjectType::Link => {
+                            if let (Some(out), Some(input)) =
+                                (id_of("link.output.node"), id_of("link.input.node"))
+                            {
+                                mic.graph.borrow_mut().links.insert(global.id, (out, input));
+                            }
+                            if mic.is_our_link(props.get(*pw::keys::LINK_OUTPUT_NODE)) {
+                                mic.watch_link(global);
+                            } else {
+                                mic.recheck_passive();
+                            }
+                        }
+                        _ => {}
                     }
                 })
                 .global_remove(move |id| {
@@ -790,6 +872,7 @@ impl HdMic {
             loop_source: RefCell::new(None),
             in_pw_callback: Cell::new(false),
             link_proxies: RefCell::new(HashMap::new()),
+            graph: RefCell::new(Graph::default()),
             context,
             loop_,
         });
@@ -1019,6 +1102,31 @@ mod tests {
             }
         }
         assert!(decoded >= 3, "decoded {decoded} of 4 frames");
+    }
+
+    #[test]
+    /// The virtual mic (a loopback, one client): its capture side (20) is
+    /// fed passively by our source (10); it records only while its source
+    /// (21) is linked to an app (30), whatever the passive link's state
+    fn filter_records_only_while_its_source_is_recorded() {
+        let mut g = Graph::default();
+        g.nodes.insert(10, (1, true)); // our HD mic source, rustpods' client
+        g.nodes.insert(20, (2, false)); // loopback capture stream
+        g.nodes.insert(21, (2, true)); // loopback source "VIRTUAL MIC"
+        g.nodes.insert(30, (3, false)); // Teams
+        g.nodes.insert(40, (4, true)); // another source, another client
+        g.links.insert(100, (10, 20));
+        assert!(!g.filter_records(20));
+
+        g.links.insert(101, (40, 30)); // Teams records from something else
+        assert!(!g.filter_records(20));
+
+        g.links.insert(102, (21, 30)); // Teams records from the virtual mic
+        assert!(g.filter_records(20));
+
+        g.links.remove(&102); // call over
+        assert!(!g.filter_records(20));
+        assert!(!g.filter_records(99)); // unknown node
     }
 
     #[test]
